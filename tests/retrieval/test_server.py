@@ -30,6 +30,12 @@ SEARCH_DESCRIPTION = ("搜尋已收錄的高師大網站的公開網頁、公告
                       "（例如用「軟體」不用「軟件」、用「資訊」不用「信息」）。"
                       "查不到或結果不對題時，請換幾個說法再查（同義詞、全稱或簡稱、學校公告的寫法），"
                       "不要只查一次就下結論。"
+                      # spec 2026-11-29 §二.1/§二.3 (11-30, deliberate): what every answer used to repeat, said once
+                      "結果依關鍵字比對和語意相近程度排序（排序模型只計分、不寫字），問題沒有指定學期時，日期較近的文件稍微排前面。"
+                      "每筆的 identity 是程式整理的單位、類型和日期，日期後面括號是它的來源"
+                      "（附件的日期是所屬網頁的日期或伺服器檔案時間，不一定是文件本身的修訂日）；"
+                      "copies_count 是同一份文件在別的網址的副本數，other_formats 是它的其他格式，"
+                      "副本和其他格式的網址用 fetch 讀該筆。"
                       "收錄了哪些網站、資料截至何時，見每次回傳的 coverage 和 data_as_of。")
 FETCH_DESCRIPTION = ("用 search 回傳的 id 讀一份文件：part 留空讀全文（太長給目錄和開頭），part=節號讀某一節，"
                     "part=toc 只看目錄。")
@@ -37,7 +43,10 @@ FETCH_DESCRIPTION = ("用 search 回傳的 id 讀一份文件：part 留空讀�
 # plan 2026-11-08 T4, deliberate: no unit, no site address, no year)
 INSTRUCTIONS = ("高師大校園資訊：搜尋已收錄的高師大網站的公開網頁、公告、附件與行事曆；收錄範圍和資料日期見每次回傳的 "
                 "coverage 與 data_as_of。回傳都是學校原文加上日期和出處，不含模型寫的句子。查詢請用繁體中文和台灣用語；"
-                "結果都不能回答問題時，先換幾個說法再查；仍然查不到，請照實告訴使用者查無資料。")
+                "結果都不能回答問題時，先換幾個說法再查；仍然查不到，請照實告訴使用者查無資料，不要推測。"
+                # spec 2026-11-29 §二.5 (11-30, deliberate): a near miss is not an answer, and nothing here is live
+                "搜到的文件若只是相近的單位、不同的屆別或過時的年份，沒有直接回答問題，請照實說查無現行資料，不要拿來湊答案；"
+                "資料每天更新一次，查不到即時的狀態（例如目前還剩多少名額、現在哪間教室空著）。")
 # spec §3.5 (borrowed from WeKnora): a failure must not read as 查無資料
 MSG_UNAVAILABLE = "資料暫時無法讀取，請稍後再試。這次失敗不代表查無資料。"
 MSG_INTERNAL = "查詢失敗，請稍後再試。這次失敗不代表查無資料。"

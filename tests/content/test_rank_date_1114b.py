@@ -23,7 +23,7 @@ from nknu.content import build
 from nknu.content.corpus import PageMeta, Record
 from nknu.content.documents import build_documents
 from nknu.content.schema import SCHEMA_VERSION, create_schema
-from nknu.retrieval.respond import build_response
+from nknu.retrieval.respond import build_response, read_response
 from nknu.retrieval.search import RankConfig, search_docs
 from tests.content import test_build as tb
 from tests.content import test_copies_1114 as tc
@@ -174,7 +174,9 @@ def test_search_ranks_by_the_latest_copy_and_the_response_shows_the_kept_ones_ow
     # the answer shows 教务处's notice with its own day, and each copy with its
     shown = next(r for r in build_response(conn, on, today=today)["results"] if r["id"] == d["a_notice"])
     assert "2026-03-01" in shown["identity"] and "2026-03-05" not in shown["identity"]
-    assert [(c["id"], c["date"]) for c in shown["copies"]] == [(d["t_notice"], "2026-03-05"),
+    assert shown["copies_count"] == 2  # search counts (11-30); fetch lists each copy with its day
+    whole = read_response(conn, d["a_notice"], "", today=today)
+    assert [(c["id"], c["date"]) for c in whole["copies"]] == [(d["t_notice"], "2026-03-05"),
                                                                 (d["n_notice"], "2026-03-02")]
 
 

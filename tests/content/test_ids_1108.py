@@ -301,14 +301,16 @@ def test_search_copies_carry_their_ids(aliased):
     _, conn = aliased
     rs = build_response(conn, search_docs(conn, "選課操作說明", today=tb.TODAY, aliases=[]), today=tb.TODAY)
     r = next(r for r in rs["results"] if r["id"] == "da13")
-    assert [c["id"] for c in r["copies"]] == ["da12"]
+    assert r["copies_count"] == 1  # search counts (11-30); fetch lists each copy with its id
+    assert [c["id"] for c in read_response(conn, "da13", "", today=tb.TODAY)["copies"]] == ["da12"]
     stop = build_response(conn, search_docs(conn, "停修申請表", today=tb.TODAY, aliases=[]), today=tb.TODAY)
     form = next(r for r in stop["results"] if r["id"] == "da2")
-    assert form["copies"] == [{"id": "da17", "url": ALIAS_EXTRA["a2"]["formats"][0]["url"], "format": "DOC",
-                               "parent": {"id": "dp15", "title": "表單下載"}}]
-    assert NOTE_COPIES in rs["notes"] and NOTE_FORMATS in stop["notes"]
+    assert form["other_formats"] == ["DOC"] and "copies_count" not in form
+    assert NOTE_COPIES in read_response(conn, "da13", "", today=tb.TODAY)["notes"]
     read = read_response(conn, "da2", "", today=tb.TODAY)
-    assert NOTE_FORMATS in read["notes"] and read["copies"][0]["id"] == "da17"
+    assert read["copies"] == [{"id": "da17", "url": ALIAS_EXTRA["a2"]["formats"][0]["url"], "format": "DOC",
+                               "parent": {"id": "dp15", "title": "表單下載"}}]
+    assert NOTE_FORMATS in read["notes"]
 
 
 TIERED = [  # id, kind, url, file name, text, linking ids: an archive member (m…, and the a<序号>m<k> of an older

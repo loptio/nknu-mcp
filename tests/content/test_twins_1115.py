@@ -16,7 +16,7 @@ from datetime import date
 from nknu.content import build
 from nknu.content.documents import build_documents
 from nknu.retrieval import respond
-from nknu.retrieval.respond import build_response
+from nknu.retrieval.respond import build_response, read_response
 from nknu.retrieval.search import search_docs
 from tests.content import test_copies_1114 as tc
 from tests.content import test_multisite_1108 as tm
@@ -234,9 +234,11 @@ def test_the_build_merges_them_says_so(tmp_path):
                               today=tc.TODAY)
         first = resp["results"][0]
         assert first["id"] == IDS["aca"]
-        assert first["copies"] == [{"id": IDS["news"], "url": N_NOTICE, "date": DAY, "date_type": "發布",
+        assert first["copies_count"] == 1  # search counts (11-30); fetch lists the twin and says its words differ
+        whole = read_response(conn, IDS["aca"], "", today=tc.TODAY)
+        assert whole["copies"] == [{"id": IDS["news"], "url": N_NOTICE, "date": DAY, "date_type": "發布",
                                     "wording_differs": True}]
-        assert respond.NOTE_COPIES in resp["notes"] and respond.NOTE_WORDING in resp["notes"]
+        assert respond.NOTE_COPIES in whole["notes"] and respond.NOTE_WORDING in whole["notes"]
     finally:
         conn.close()
 

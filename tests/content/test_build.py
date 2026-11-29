@@ -23,7 +23,7 @@ from nknu.content.embed import chunk_passages
 from nknu.content.schema import SCHEMA_VERSION
 from nknu.content.units import Unit, load_units
 from nknu.core import models
-from nknu.retrieval.respond import build_response
+from nknu.retrieval.respond import build_response, read_response
 from nknu.retrieval.search import search_docs
 from nknu.settings import REPO_ROOT
 
@@ -396,9 +396,11 @@ def test_copies_kept_once(built):
     ids = [r["id"] for r in rs["results"]]
     assert "da13" in ids and "da12" not in ids
     r = rs["results"][ids.index("da13")]
-    assert r["copies"] == [{"id": "da12", "url": URLS["a12"], "date": "2026-03-30", "date_type": "所屬公告發布",
-                            "parent": {"id": "dp40", "title": NOTICES[1][3]}}]
-    assert any(n.startswith("【系統】copies") for n in rs["notes"])
+    assert r["copies_count"] == 1  # search counts the copies (11-30); fetch lists them with their note
+    whole = read_response(conn, "da13", "", today=TODAY)
+    assert whole["copies"] == [{"id": "da12", "url": URLS["a12"], "date": "2026-03-30", "date_type": "所屬公告發布",
+                                "parent": {"id": "dp40", "title": NOTICES[1][3]}}]
+    assert any(n.startswith("【系統】copies") for n in whole["notes"])
 
 
 def test_parent_title_and_text_source(tmp_path):

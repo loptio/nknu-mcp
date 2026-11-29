@@ -2,8 +2,8 @@
 line put together by the program, every date with its source, a status only from written periods, and the school's
 own text: whole when it fits, else the hit's sections with a table of contents, or a summary of the best chunk.
 The 全文 places go to the first results with text; a short hit section comes with the whole sections around it, and
-a part cut out of a long one is marked 「…」 and said to be a part. Copies of a document at other addresses are listed
-under it, never shown twice (review 11-01). Every string is a template or the school's text (no model-written
+a part cut out of a long one is marked 「…」 and said to be a part. Copies of a document at other addresses go under
+it, never shown twice (review 11-01): search counts them, read lists them (spec 2026-11-29 §二.1). Every string is a template or the school's text (no model-written
 sentence); whitespace is tidied, never words. A response stays within RESPONSE_BUDGET_BYTES of compact JSON: search
 gives up content in a fixed order (_fit), read pages through long sections (part 'N:offset').
 
@@ -29,10 +29,14 @@ the date the export read on the page, shown 「發布 YYYY-MM-DD（網頁上寫�
 without a row too: _date_part); an attachment of such a notice shows 「所屬公告發布 YYYY-MM-DD（網頁上寫的日期）」.
 
 Many sites (plan 2026-11-08 T4): a database with rows in its sites table (one per export) answers with texts that
-name no unit: the coverage line (COVERAGE_SITES*) gives the number of sites, what is collected (行事曆 only when there
-are events), the span of their 資料截至 and the summed missing counts, and says each result carries its own site's
-data_as_of, which each result and read then do (no site list in the head: 111 names would take the budget); the
-notes say 已收錄的網站 for 教務處. A database without sites rows (the skeleton, the 11-04 build, a hand-made one)
+name no unit: the coverage gives the number of sites, the span of their 資料截至 and the summed missing counts, and
+each result and read carry their own site's data_as_of (no site list in the head: 111 names would take the budget);
+the notes say 已收錄的網站 for 教務處.
+
+Spec 2026-11-29 §二 (first batch, 11-30): what repeats in every search answer went to the handshake and the search
+description (server). coverage is a short object; an everyday answer has one note, the don't-guess line, and the
+others come when the answer needs them; copies are counted (copies_count, other_formats); an address shows its
+Chinese letters (shown_url) and fetch takes it back; a cohort applies_to names is in the identity line. A database without sites rows (the skeleton, the 11-04 build, a hand-made one)
 answers with the texts of before, the head's data_as_of keyed by 教務處.
 """
 
@@ -42,9 +46,10 @@ import json
 import math
 import re
 import sqlite3
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from nknu.content.chunks import table_header
 from nknu.content.dates import FIELD_SOURCE, INHERITED_SOURCE, PAGE_SOURCE
@@ -72,7 +77,6 @@ CONTEXT_CHARS = FULL_CAP_CHARS // 3  # hit sections shorter than this get their 
 # a result shown as a 片段 carries only these of its header (design §二: 「只给片段的那几笔，附带的资料精简」); the rest
 # (dates, applies_to, parent, copies) is in fetch
 LEAN_KEYS = ("id", "background", "identity", "title", "url", "data_as_of", "status")
-COPIES_MAX = 5  # copies a search result lists (read lists them all); the budget shrinks it to 2, then 0
 READ_CAP_CHARS = 10_000
 TOC_MAX = 60
 HEADING_MAX = 40
@@ -143,22 +147,21 @@ NOTE_DATES = ("【系統】每個日期後面括號是它的來源。附件的�
 NOTE_NOT_FOUND = "【系統】查無相關資料：目前收錄的教務處資料裡沒有符合的內容，請勿推測。"
 # a merged recurring event's status (_status): its first and last day, how many times, then where today falls
 SERIES_STATUS = "行事曆寫的日期 {first}～{last}（重複事件，共 {n} 次）：{phase}"
-# plan 2026-11-08 T4: the texts of a database whose sites table has rows (many sites): no unit named, no site list
-COVERAGE_SITES = ("目前收錄高師大 {sites} 個網站的公開網頁、公告、附件{calendar}，資料截至 {span}，"
-                  "每筆結果附所屬網站的資料截至日期（data_as_of）；另有 {missing_pages} 個網頁、{missing_files} 個附件沒抓到；"
-                  "掃描檔還沒轉成文字，只能依標題找到。其他網站尚未收錄。")
-COVERAGE_SITES_OCR = ("目前收錄高師大 {sites} 個網站的公開網頁、公告附件（含壓縮檔裡的文件）、網頁上的圖片{calendar}，"
-                      "資料截至 {span}，每筆結果附所屬網站的資料截至日期（data_as_of）；"
-                      "另有 {missing_pages} 個網頁、{missing_files} 個附件沒抓到；"
-                      "掃描檔和圖片的文字是程式辨識（OCR）的，可能有錯字；無法轉成文字的檔案只能依標題找到。"
-                      "其他網站尚未收錄。")
+# plan 2026-11-08 T4: a database whose sites table has rows (many sites) names no unit and lists no site. Spec
+# 2026-11-29 §二.3: its coverage is a short object (sites, the span of their 資料截至, what was not fetched); what is
+# collected, OCR and what is left out are said once, in the handshake and the search description (server). The web
+# page and the panel put the object in these words (coverage_words)
+COVERAGE_WORDS = "收錄高師大 {sites} 個網站的公開資料，資料截至 {span}；另有 {pages} 個網頁、{files} 個附件沒抓到。"
+# spec 2026-11-29 §二.4: the cohort an applies_to row names, in the identity line
+COHORT_FROM = "{year} 學年度起入學"
+COHORT_EXACT = "{years} 學年度入學"
 CALENDAR_PART = "與行事曆（2023 年起）"  # documents.CALENDAR_SINCE; only when the database holds events
 NOTE_RANKING_SITES = ("【系統】結果依關鍵字比對排序；問題沒有指定學期時，日期較近的文件稍微排前面。"
                       "只含已收錄的網站上的公開資料。若下列原文都不能回答問題，"
                       "請告訴使用者：目前收錄的資料裡查無相關內容，不要推測。")
-NOTE_RANKING_HYBRID_SITES = ("【系統】結果依關鍵字比對和語意相近程度排序（排序模型只計分、不寫字）；"
-                             "問題沒有指定學期時，日期較近的文件稍微排前面。只含已收錄的網站上的公開資料。"
-                             "若下列原文都不能回答問題，請換幾個說法再查；"
+# spec 2026-11-29 §二.3: an everyday answer's one note, the don't-guess line; how the order is made is in the search
+# description (server.SEARCH_HOW). The keyword-only order (no model shaped it: a fallback) still says so, in full
+NOTE_RANKING_HYBRID_SITES = ("【系統】若下列原文都不能回答問題，請換幾個說法再查；"
                              "仍然沒有，請告訴使用者：目前收錄的資料裡查無相關內容，不要推測。")
 NOTE_NOT_FOUND_SITES = "【系統】查無相關資料：已收錄的網站的資料裡沒有符合的內容，請勿推測。"
 # search with a unit (server.OTHER_UNITS, 11-22): results holds that unit's documents only, other_units the best of
@@ -220,6 +223,50 @@ def _compact(d: dict) -> dict:
     return {k: v for k, v in d.items() if v is not None and v != "" and v != [] and v != {}}
 
 
+_PCT_RUN = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
+
+
+def shown_url(url: str | None) -> str | None:
+    """An address as an answer shows it (spec 2026-11-29 §二.2): percent-escaped UTF-8 letters (Chinese folder and file
+    names) read as the letters, every other escape kept as written (%20, %23, %25, %26, %28, %2B, %3F …, and bytes that
+    are not one whole UTF-8 letter, e.g. Big5), so the address still opens as it is and stands whole in a Markdown link;
+    a letter that is a space or an invisible mark stays escaped too. fetch takes it back (_url_forms)."""
+    return _PCT_RUN.sub(_decode_run, url) if url and "%" in url else url
+
+
+def _decode_run(m: re.Match) -> str:
+    raw = m.group(0)
+    data = bytes.fromhex(raw.replace("%", ""))
+    out, i = [], 0
+    while i < len(data):
+        b = data[i]
+        n = 2 if 0xC2 <= b <= 0xDF else 3 if 0xE0 <= b <= 0xEF else 4 if 0xF0 <= b <= 0xF4 else 0
+        try:
+            ch = data[i : i + n].decode("utf-8") if n else ""
+        except UnicodeDecodeError:
+            ch = ""
+        if len(ch) == 1 and unicodedata.category(ch)[0] not in "CZ":
+            out.append(ch)
+            i += n
+        else:
+            out.append(raw[3 * i : 3 * i + 3])  # each byte is one 「%XX」 of the run, its case kept
+            i += 1
+    return "".join(out)
+
+
+def _url_forms(url: str) -> list[str]:
+    """The stored addresses a URL an agent passes may be: as given, then with its non-ASCII letters escaped as UTF-8
+    (what shown_url undid), the fragment too or left as written (a 按钮= fragment is stored unescaped)."""
+    def esc(s: str) -> str:
+        return "".join(quote(ch, safe="") if ord(ch) > 127 else ch for ch in s)
+
+    forms = [url, esc(url)]
+    if "#" in url:
+        base, frag = url.split("#", 1)
+        forms.append(f"{esc(base)}#{frag}")
+    return list(dict.fromkeys(forms))
+
+
 def today_block(today: date) -> dict:
     # 學年度 and semester: the same rule as nknu.content.terms.current_term (Aug–Jan semester 1, Feb–Jul semester 2)
     ay, sem = (today.year - 1911, 1) if today.month >= 8 else (today.year - 1912, 1 if today.month == 1 else 2)
@@ -257,7 +304,8 @@ def _copies(conn: sqlite3.Connection, doc_id: str) -> list[dict]:
     row = conn.execute("SELECT value FROM meta WHERE key=?", (COPIES_KEY + doc_id,)).fetchone()
     out = []
     for c in json.loads(row[0]) if row else []:
-        out.append(_compact({"id": c.get("id"), "url": c.get("url"), "format": str(c.get("format") or "").upper(),
+        out.append(_compact({"id": c.get("id"), "url": shown_url(c.get("url")),
+                             "format": str(c.get("format") or "").upper(),
                              "date": c.get("date"),
                              "date_type": DATE_LABELS.get(c.get("date_kind") or "") if c.get("date") else None,
                              "wording_differs": bool(c.get("wording_differs")) or None,
@@ -265,9 +313,11 @@ def _copies(conn: sqlite3.Connection, doc_id: str) -> list[dict]:
     return out
 
 
-def _copies_part(copies: list[dict], cap: int | None) -> dict:
-    shown = copies if cap is None else copies[:cap]
-    return _compact({"copies": shown, "copies_total": len(copies) if len(shown) < len(copies) else None})
+def _copies_count(copies: list[dict]) -> dict:
+    """A search result's copies in short (spec 2026-11-29 §二.1): how many at other addresses, which other formats;
+    fetch lists them all, with NOTE_COPIES and NOTE_FORMATS."""
+    formats = list(dict.fromkeys(c["format"] for c in copies if c.get("format")))
+    return _compact({"copies_count": sum(1 for c in copies if not c.get("format")) or None, "other_formats": formats})
 
 
 def _copies_notes(copies: list[dict]) -> list[str]:
@@ -312,7 +362,7 @@ def _refs(conn: sqlite3.Connection, doc_id: str) -> list[dict]:
            " FROM doc_refs r JOIN docs d ON d.doc_id = r.ref_id"
            f" WHERE r.doc_id = ? AND r.zone IN ({_marks(list(REF_ZONES))})"
            " ORDER BY d.ident_date IS NULL, d.ident_date DESC, d.doc_id")
-    return [_compact({"id": i, "title": title, "url": url, "date": day,
+    return [_compact({"id": i, "title": title, "url": shown_url(url), "date": day,
                       "date_type": DATE_LABELS.get(kind or "") if day else None})
             for i, title, url, day, kind in conn.execute(sql, (doc_id, *REF_ZONES))]
 
@@ -354,10 +404,20 @@ def _marks(values: list) -> str:
 
 # ---------------------------------------------------------------- identity, dates, status
 
-def _identity(doc: sqlite3.Row, dates: list[_Date]) -> str:
-    """unit｜組別｜kind｜identity date with its source (no series part since 11-03)."""
-    parts = (doc["unit"], doc["grp"], _kind_label(doc), _date_part(doc, dates))
+def _identity(doc: sqlite3.Row, dates: list[_Date], applies: list[dict] = ()) -> str:
+    """unit｜組別｜kind｜the cohort it is written for｜identity date with its source (no series part since 11-03; the
+    cohort, from applies_to, since spec 2026-11-29 §二.4, so a 片段 row shows it too)."""
+    parts = (doc["unit"], doc["grp"], _kind_label(doc), _cohort_part(applies), _date_part(doc, dates))
     return "｜".join(p for p in parts if p)
+
+
+def _cohort_part(applies: list[dict]) -> str:
+    """「適用 113 學年度起入學」, 「適用 111、112 學年度入學」 from the applies_to rows that name a cohort; '' for none."""
+    froms = sorted({a["cohort_from"] for a in applies if a.get("cohort_from") is not None})
+    exact = sorted({a["cohort_exact"] for a in applies if a.get("cohort_exact") is not None})
+    parts = ([COHORT_EXACT.format(years="、".join(map(str, exact)))] if exact else []) + [
+        COHORT_FROM.format(year=y) for y in froms]
+    return "適用 " + "、".join(parts) if parts else ""
 
 
 def _format_of(path: str) -> str:
@@ -488,16 +548,16 @@ def _parent(conn: sqlite3.Connection, doc: sqlite3.Row) -> dict | None:
     if not doc["parent_id"]:
         return None
     row = conn.execute("SELECT doc_id, title, url FROM docs WHERE doc_id=?", (doc["parent_id"],)).fetchone()
-    return {"id": row[0], "title": row[1], "url": row[2]} if row else None
+    return {"id": row[0], "title": row[1], "url": shown_url(row[2])} if row else None
 
 
 def _header(conn: sqlite3.Connection, doc: sqlite3.Row, today: date) -> dict:
     """identity, title, url, data_as_of (its site's, plan 2026-11-08 T4: none in a database without sites), dates,
     status, applies_to, parent."""
-    dates = _dates(conn, doc["doc_id"])
-    return _compact({"identity": _identity(doc, dates), "title": doc["title"], "url": doc["url"],
+    dates, applies = _dates(conn, doc["doc_id"]), _applies(conn, doc)
+    return _compact({"identity": _identity(doc, dates, applies), "title": doc["title"], "url": shown_url(doc["url"]),
                      "data_as_of": _data_as_of(conn, doc["doc_id"]), "dates": _date_items(dates),
-                     "status": _status(dates, today, _event_text(doc)), "applies_to": _applies(conn, doc),
+                     "status": _status(dates, today, _event_text(doc)), "applies_to": applies,
                      "parent": _parent(conn, doc)})
 
 
@@ -848,9 +908,8 @@ class _Item:
     snippet: dict               # 片段 (全文 when that is the whole text), or 無文字
     chars: int
     level: str = DEFAULT_DETAIL  # what it was given: 'full' (a full place), 'passage' or 'snippet'
-    copies: list[dict] = field(default_factory=list)  # the same document at other addresses (at most copies_cap)
+    copies: list[dict] = field(default_factory=list)  # the same document at other addresses: counted (_copies_count)
     short: bool = False         # True once the budget made it a 片段 row
-    copies_cap: int = COPIES_MAX  # copies shown
     trimmed: dict | None = None  # rank 1's body after the last budget step
 
     def lean(self) -> bool:
@@ -865,7 +924,7 @@ class _Item:
     def row(self, rank: int) -> dict:
         if self.lean():
             return {"rank": rank, **{k: self.head[k] for k in LEAN_KEYS if k in self.head}, **self.snippet}
-        return {"rank": rank, **self.head, **_copies_part(self.copies, self.copies_cap), **self.body()}
+        return {"rank": rank, **self.head, **_copies_count(self.copies), **self.body()}
 
 
 def _item(conn: sqlite3.Connection, doc: sqlite3.Row, h: DocHit, level: str, today: date,
@@ -895,7 +954,8 @@ def _item(conn: sqlite3.Connection, doc: sqlite3.Row, h: DocHit, level: str, tod
 def _render(head: dict, items: list[_Item], downgraded: bool, note: str, others: list[_Item] | None = None,
             unit: str = "") -> dict:
     """note: the ranking note, first (NOTE_RANKING or NOTE_RANKING_HYBRID). others: the other_units rows of a search
-    with a unit (unit, the name it took), after results."""
+    with a unit (unit, the name it took), after results. Spec 2026-11-29 §二.3: the other notes only when this answer
+    needs them (background rows, 章節 marks, other_units, a downgrade); copies and dates are explained by fetch."""
     others = others or []
     results = [it.row(rank) for rank, it in enumerate(items, 1)]
     extra = [it.row(rank) for rank, it in enumerate(others, 1)]
@@ -905,10 +965,8 @@ def _render(head: dict, items: list[_Item], downgraded: bool, note: str, others:
         notes.append(NOTE_BACKGROUND)
     if any(r["content_type"] == "章節" for r in rows):
         notes.append(NOTE_SECTIONS)
-    notes += _copies_notes([c for it in (*items, *others) if not it.lean() for c in it.copies[: it.copies_cap]])
     if extra:
         notes.append(NOTE_OTHER_UNITS.format(unit=unit, n=len(extra)))
-    notes.append(NOTE_DATES)
     if downgraded:
         notes.append(NOTE_DOWNGRADED)
     return {**head, "found": True, "results": results, **({"other_units": extra} if extra else {}), "notes": notes}
@@ -916,8 +974,8 @@ def _render(head: dict, items: list[_Item], downgraded: bool, note: str, others:
 
 def _fit(head: dict, items: list[_Item], note: str, others: list[_Item] | None = None, unit: str = "") -> dict:
     """Over budget, a step at a time until it fits (design §二 limit): from the last result up to the second, a result
-    becomes a 片段 row (its 片段 and the short header); copies shrink to 2 then 0 (the totals stay); results go from the end
-    (at least one stays); last, rank 1's content is cut. note goes to every render. The other_units rows (others) go
+    becomes a 片段 row (its 片段 and the short header); results go from the end (at least one stays); last, rank 1's
+    content is cut. note goes to every render. The other_units rows (others) go
     first at each step: they shrink before any result, and all of them go before the first result does."""
     others = list(others or [])
     down = False
@@ -931,14 +989,6 @@ def _fit(head: dict, items: list[_Item], note: str, others: list[_Item] | None =
             return resp
         if not it.lean():
             it.short, down = True, True
-            resp = render()
-    for cap in (2, 0):
-        if _size(resp) <= RESPONSE_BUDGET_BYTES:
-            return resp
-        if any(len(it.copies) > cap for it in (*items, *others)):
-            for it in (*items, *others):
-                it.copies_cap = min(it.copies_cap, cap)
-            down = True
             resp = render()
     while _size(resp) > RESPONSE_BUDGET_BYTES and others:
         others.pop()
@@ -989,19 +1039,27 @@ def _span(days: list[str]) -> str:
     return days[0] if days[0] == days[-1] else f"{days[0]}～{days[-1]}"
 
 
+def coverage_words(coverage: dict | str) -> str:
+    """A search answer's coverage in words for a reader (the web page, the panel): the short object of a many-site
+    database (spec 2026-11-29 §二.3) in COVERAGE_WORDS; the sentence of an older database as it is."""
+    if not isinstance(coverage, dict):
+        return str(coverage)
+    missing = coverage.get("not_fetched") or {}
+    return COVERAGE_WORDS.format(sites=coverage.get("sites", "?"), span=coverage.get("data_as_of", "?"),
+                                 pages=missing.get("pages", "?"), files=missing.get("files", "?"))
+
+
 def _head(conn: sqlite3.Connection, today: date) -> dict:
     """today and the coverage line, and before them in a database without sites rows its data_as_of. A database with
-    sites rows (plan 2026-11-08 T4): COVERAGE_SITES_OCR for a to-text build (meta text_pipeline 'totext'), else
-    COVERAGE_SITES, from the sites table and meta counts_json (the calendar part when it holds events); without:
-    COVERAGE_OCR, else COVERAGE (a skeleton build: still true for it)."""
+    sites rows (plan 2026-11-08 T4): the short coverage object of spec 2026-11-29 §二.3 (coverage_words puts it in
+    words); without: COVERAGE_OCR for a to-text build (meta text_pipeline 'totext'), else COVERAGE (a skeleton build:
+    still true for it)."""
     meta = _meta(conn)
-    ocr = meta.get("text_pipeline") == "totext"
     if sites := _sites(conn):
-        events = json.loads(meta.get("counts_json") or "{}").get("docs", {}).get("event", 0)
-        coverage = (COVERAGE_SITES_OCR if ocr else COVERAGE_SITES).format(
-            sites=len(sites), calendar=CALENDAR_PART if events else "", span=_span([s[0] for s in sites]),
-            missing_pages=sum(s[1] for s in sites), missing_files=sum(s[2] for s in sites))
-        return {"today": today_block(today), "coverage": coverage}
+        return {"today": today_block(today), "coverage": {
+            "sites": len(sites), "data_as_of": _span([s[0] for s in sites]),
+            "not_fetched": {"pages": sum(s[1] or 0 for s in sites), "files": sum(s[2] or 0 for s in sites)}}}
+    ocr = _meta(conn).get("text_pipeline") == "totext"
     coverage = COVERAGE_OCR if ocr else COVERAGE
     return {"today": today_block(today), "data_as_of": {UNIT_NAME: meta.get("data_as_of", "")},
             "coverage": coverage.format(data_as_of=meta.get("data_as_of", "?"),
@@ -1068,12 +1126,12 @@ def _alias(conn: sqlite3.Connection, id: str) -> tuple[str, str] | None:
 
 def _by_url(conn: sqlite3.Connection, url: str) -> str | None:
     """design §三: the document a URL the library holds is the address of, http or https alike (an agent may pass the
-    page or file it has instead of an id); None for any other text."""
+    page or file it has instead of an id), as stored or as an answer shows it (shown_url); None for any other text."""
     if not url.startswith(("http://", "https://")):
         return None
-    rest = url.split("://", 1)[1]
-    row = conn.execute("SELECT doc_id FROM docs WHERE url IN (?, ?) ORDER BY url = ? DESC LIMIT 1",
-                       (f"http://{rest}", f"https://{rest}", url)).fetchone()
+    forms = [f"{scheme}://{f.split('://', 1)[1]}" for f in _url_forms(url) for scheme in ("http", "https")]
+    row = conn.execute(f"SELECT doc_id FROM docs WHERE url IN ({_marks(forms)}) ORDER BY url = ? DESC LIMIT 1",
+                       (*forms, url)).fetchone()
     return row[0] if row else None
 
 
@@ -1106,7 +1164,7 @@ def _read_doc(conn: sqlite3.Connection, doc: sqlite3.Row, part: str, head: dict,
     header = _header(conn, doc, today)
 
     def frame(shown: int) -> dict:
-        return {**head, "found": True, "id": doc["doc_id"], **header, **_copies_part(copies, None),
+        return {**head, "found": True, "id": doc["doc_id"], **header, **_compact({"copies": copies}),
                 **_refs_part(refs, shown)}
 
     tail = [*_copies_notes(copies), *([NOTE_REFS] if refs else []), NOTE_DATES]

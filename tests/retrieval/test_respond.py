@@ -244,7 +244,7 @@ def test_found_header_and_notes(db):
     assert list(resp) == ["today", "data_as_of", "coverage", "query", "understood", "found", "results", "notes"]
     assert resp["found"] is True and resp["coverage"] == COVERAGE and resp["query"] == "115-1 退選"
     assert resp["understood"] == {"terms": ["115-1"], "aliases": ["退選"]}  # empty cohorts left out
-    assert resp["notes"] == [NOTE_RANKING, NOTE_DATES]  # no 章節, no copies, no downgrade
+    assert resp["notes"] == [NOTE_RANKING]  # no 章節, no downgrade; dates and copies are explained by fetch (11-30)
     assert resp["results"][0]["rank"] == 1 and resp["results"][0]["id"] == "dp1"
 
 
@@ -829,7 +829,7 @@ def test_no_response_carries_a_series_field_or_note(db):
     assert [r["id"] for r in found["results"]] == ["d115", "d114", "d113"]
     assert [r["identity"] for r in found["results"]] == [
         f"教務處｜註冊組｜公告｜發布 {day}（公告頁日期欄）" for day in ("2026-10-21", "2025-10-20", "2024-10-21")]
-    assert found["notes"] == [NOTE_RANKING, NOTE_DATES]
+    assert found["notes"] == [NOTE_RANKING]
     answers = [found, read_response(db.conn, "d114", "", today=TODAY), read_response(db.conn, "d114", "toc", today=TODAY),
                build_response(db.conn, result(query="!!!"), today=TODAY),
                read_response(db.conn, "s1a2b3c4d5", "", today=TODAY)]
@@ -865,15 +865,16 @@ def test_copies_listed(db):
     db.conn.execute("INSERT INTO meta VALUES ('copies:dA', ?)", (json.dumps(entries, ensure_ascii=False),))
     resp = build_response(db.conn, result(hit("dA", [1])), today=TODAY)
     r = resp["results"][0]
-    assert r["copies"][0] == {"url": entries[0]["url"], "date": "2025-09-01", "date_type": "所屬公告發布",
-                              "parent": {"id": "dp0", "title": "公告0"}}
-    assert len(r["copies"]) == 5 and r["copies_total"] == 7  # COPIES_MAX (was FOLDED_MAX, shared with the series)
-    assert NOTE_COPIES in resp["notes"] and resp["data_as_of"] == {"教務處": "2026-10-27"}
+    # spec 2026-11-29 §二.1 (11-30): a search result counts its copies; fetch lists them all
+    assert "copies" not in r and r["copies_count"] == 7 and "other_formats" not in r
+    assert NOTE_COPIES not in resp["notes"] and resp["data_as_of"] == {"教務處": "2026-10-27"}
     whole = read_response(db.conn, "dA", "", today=TODAY)
     assert len(whole["copies"]) == 7 and "copies_total" not in whole and NOTE_COPIES in whole["notes"]
+    assert whole["copies"][0] == {"url": entries[0]["url"], "date": "2025-09-01", "date_type": "所屬公告發布",
+                                  "parent": {"id": "dp0", "title": "公告0"}}
     assert whole["copies"][6] == {"url": entries[6]["url"], "date": "2021-09-14", "date_type": "伺服器檔案時間"}
     db.doc("dB", prose(300))
-    assert "copies" not in build_response(db.conn, result(hit("dB", [2])), today=TODAY)["results"][0]
+    assert "copies_count" not in build_response(db.conn, result(hit("dB", [2])), today=TODAY)["results"][0]
 
 
 def test_format_copies_say_other_formats(db):
@@ -891,17 +892,19 @@ def test_format_copies_say_other_formats(db):
                 "parent_title": "表單下載"}]
     for doc_id, entries in (("dA", both), ("dB", formats)):
         db.conn.execute("INSERT INTO meta VALUES (?, ?)", (f"copies:{doc_id}", json.dumps(entries, ensure_ascii=False)))
+    # spec 2026-11-29 §二.1 (11-30): search counts the copies at other addresses and names the other formats
     resp = build_response(db.conn, result(hit("dA", a), hit("dB", b)), today=TODAY)
-    assert resp["results"][0]["copies"] == [
+    assert (resp["results"][0]["copies_count"], resp["results"][0]["other_formats"]) == (1, ["DOC"])
+    assert "copies_count" not in resp["results"][1] and resp["results"][1]["other_formats"] == ["ODT"]
+    assert NOTE_COPIES not in resp["notes"] and NOTE_FORMATS not in resp["notes"]
+    whole = read_response(db.conn, "dA", "", today=TODAY)
+    assert whole["copies"] == [
         {"url": both[0]["url"], "date": "2025-09-01", "date_type": "所屬公告發布",
          "parent": {"id": "dp1", "title": "公告1"}},
         {"url": both[1]["url"], "format": "DOC", "parent": {"id": "dp9", "title": "表單下載"}}]
-    assert NOTE_COPIES in resp["notes"] and NOTE_FORMATS in resp["notes"]
-    only = build_response(db.conn, result(hit("dB", b)), today=TODAY)
-    assert only["results"][0]["copies"] == [{"url": formats[0]["url"], "format": "ODT",
-                                             "parent": {"id": "dp9", "title": "表單下載"}}]
-    assert NOTE_FORMATS in only["notes"] and NOTE_COPIES not in only["notes"]
+    assert NOTE_COPIES in whole["notes"] and NOTE_FORMATS in whole["notes"]
     read = read_response(db.conn, "dB", "", today=TODAY)
+    assert read["copies"] == [{"url": formats[0]["url"], "format": "ODT", "parent": {"id": "dp9", "title": "表單下載"}}]
     assert NOTE_FORMATS in read["notes"] and NOTE_COPIES not in read["notes"] and read["copies"][0]["format"] == "ODT"
 
 
@@ -917,9 +920,9 @@ def test_copies_with_ids_are_said_to_share_their_content_not_their_title(db):
             "用 fetch 讀副本的 id 會得到這一筆。內容和該筆相同。")
     assert respond.NOTE_COPIES == note and respond.NOTE_COPIES_NO_ID == NOTE_COPIES
     resp = build_response(db.conn, result(hit("dA", [1])), today=TODAY)
-    assert resp["results"][0]["copies"] == [{"id": "dB", "url": copy["url"], "date": "2026-03-05", "date_type": "發布"}]
-    assert note in resp["notes"] and NOTE_COPIES not in resp["notes"]
+    assert resp["results"][0]["copies_count"] == 1 and note not in resp["notes"]  # search counts (11-30)
     read = read_response(db.conn, "dA", "", today=TODAY)
+    assert read["copies"] == [{"id": "dB", "url": copy["url"], "date": "2026-03-05", "date_type": "發布"}]
     assert note in read["notes"] and NOTE_COPIES not in read["notes"]
     assert not [n for n in (*resp["notes"], *read["notes"]) if "標題和內容都相同" in n]
 
@@ -953,8 +956,8 @@ def test_budget_cap(db):
     assert resp["results"][0]["content_type"] == "章節" and len(resp["results"][0]["content"]) > 2500
     assert resp["results"][2]["content_type"] == "片段"  # rank 3 is the first to give up its sections
     full_rows = [r for r in resp["results"] if r["content_type"] == "章節"]
-    assert full_rows and all(r["copies_total"] == 40 for r in full_rows)
-    assert all("copies" not in r for r in resp["results"] if r["content_type"] == "片段")  # 片段 rows list none
+    assert full_rows and all(r["copies_count"] == 40 for r in full_rows)  # counted since 11-30, the list in fetch
+    assert all("copies_count" not in r for r in resp["results"] if r["content_type"] == "片段")  # 片段 rows: none
 
 
 def test_budget_drops_results_from_the_end(db):

@@ -13,6 +13,8 @@ from __future__ import annotations
 from html import escape
 from urllib.parse import quote, urlencode
 
+from nknu.retrieval.respond import coverage_words
+
 NAME = "高師大校園資訊（非官方）"
 NOT_OFFICIAL = "這不是學校的官方服務。資料整理自高師大各單位的公開網站，請以學校原頁為準。"
 SCHOOL_TEXT = "以下都是學校原文，不是 AI 寫的；每筆附出處和資料截至日，請以學校原頁為準。"
@@ -191,7 +193,7 @@ def search_html(resp: dict | None, q: str, *, unit: str = "", sort: str = "relev
         body = f"{form}{_applied(resp)}<p>{escape(NOT_FOUND)}</p>{_others(resp)}"
         return page(f"{q}｜{NAME}", body, noindex=True)
     results = "".join(_result(r) for r in resp.get("results", []))
-    coverage = f"<p class=\"note\">{escape(str(resp['coverage']))}</p>" if resp.get("coverage") else ""
+    coverage = f"<p class=\"note\">{escape(coverage_words(resp['coverage']))}</p>" if resp.get("coverage") else ""
     body = f"{form}<p class=\"note\">{escape(SCHOOL_TEXT)}</p>{_applied(resp)}{results}{_others(resp)}{coverage}"
     return page(f"{q}｜{NAME}", body, noindex=True)
 
