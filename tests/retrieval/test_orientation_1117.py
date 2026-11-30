@@ -57,7 +57,7 @@ def test_the_texts_say_what_is_in_and_which_units(tmp_path):
 def test_the_search_description_counts_the_units(tmp_path):
     search = server.texts_for(library(tmp_path)).search
     assert search.startswith("搜尋高師大 2 個網站已收錄的公開網頁、公告、附件，")
-    assert "收錄的單位有：教務處等行政單位，教育學院這 1 個學院的 2 個系所，以及 1 個中心；" in search
+    assert "涵蓋 1 個行政單位、1 個學院 2 個系所與 1 個中心；不含需登入系統與校外網站" in search
     assert server.SEARCH_HOW in search and search.endswith(server.SEARCH_FRESH)
 
 

@@ -97,53 +97,45 @@ MSG_INTERNAL = "查詢失敗，請稍後再試。這次失敗不代表查無資�
 # SEARCH_DESCRIPTION and 「；id 是 s 開頭的系列編號時列出同系列全部版本」 from READ_DESCRIPTION (FETCH_DESCRIPTION since 11-17). Plan 2026-11-08 T4: no
 # unit and no count (教務處, its calendar's start year and 「目前只收教務處網站」 went); what a build holds is in each
 # answer's coverage and data_as_of
-SEARCH_HOW = ("預設回 10 筆，每筆給命中處約 500 字的學校原文；要多一點或少一點原文用 detail，要更多筆用 limit，"
-              "只看某個單位用 unit，要最新的用 sort。"
-              "query 請用繁體中文和台灣用語的關鍵字或問句"
-              "（例如用「軟體」不用「軟件」、用「資訊」不用「信息」）。"
-              "查不到或結果不對題時，請換幾個說法再查（同義詞、全稱或簡稱、學校公告的寫法），"
-              "不要只查一次就下結論。"
+SEARCH_HOW = ("預設回 10 筆、每筆命中處約 500 字原文。"
+              "請用繁體中文與台灣用語（如「軟體」「資訊」）；"
+              "查不到或不對題請換幾個說法再查（同義詞、全稱或簡稱、公文寫法）。"
               # spec 2026-11-29 §二.1/§二.3: what every answer used to repeat (the ranking note, NOTE_DATES, the copies
               # notes) is said here once
-              "結果依關鍵字比對和語意相近程度排序（排序模型只計分、不寫字），問題沒有指定學期時，日期較近的文件稍微排前面。"
-              "每筆的 identity 是程式整理的單位、類型和日期，日期後面括號是它的來源"
-              "（附件的日期是所屬網頁的日期或伺服器檔案時間，不一定是文件本身的修訂日）；"
-              "copies_count 是同一份文件在別的網址的副本數，other_formats 是它的其他格式，"
-              "副本和其他格式的網址用 fetch 讀該筆。"
+              "依關鍵字與語意計分排序，未指定學期時較新的略前。"
+              "identity 含單位、類型與日期（括號標來源；附件日期為所屬網頁或伺服器時間，未必是修訂日）；"
+              "copies_count 與 other_formats 的完整清單用 fetch 讀；"
               # 11-30 (batch 2): an old version says which document replaces it (respond._newer)
-              "有 newer_version 的是舊版：同單位有內容大致相同、日期較新的版本，請以 newer_version 那份為準。")
+              "有 newer_version 的是舊版，請以新版為準。")
 SEARCH_DESCRIPTION = ("搜尋已收錄的高師大網站的公開網頁、公告、附件與行事曆，回傳學校原文、日期與出處。"
-                      + SEARCH_HOW + "收錄了哪些網站、資料截至何時，見每次回傳的 coverage 和 data_as_of。")
-FETCH_DESCRIPTION = ("用 search 回傳的 id 讀一份文件：part 留空讀全文（太長給目錄和開頭），part=節號讀某一節，"
-                    "part=toc 只看目錄。")
+                      + SEARCH_HOW + "收錄範圍與截至日見 coverage、data_as_of。")
+FETCH_DESCRIPTION = "用 search 回傳的 id（或已收錄網址）讀一份文件全文、指定章節或目錄。"
 # design 2026-11-16-mcp-interface-design §二～§三: what each parameter says to an agent (wording 【Claude】)
-QUERY_DESCRIPTION = "要找的內容：關鍵字或問句，請用繁體中文和台灣用語。"
-DETAIL_DESCRIPTION = ("每筆給多少原文。passage（預設）：每筆約 500 字的原文段落。snippet：每筆約 200 字，適合先瀏覽、"
-                      "再用 fetch 讀需要的那幾份。full：前 5 筆給全文（長文件給命中的章節和目錄），其餘給片段，適合細讀規定。")
-LIMIT_DESCRIPTION = "要幾筆，1～50，預設 10。"
-UNIT_DESCRIPTION = ("只看某個單位的資料：填單位名稱，全稱或簡稱都可以（例如「教務處」「軟體工程與管理學系」）。"
-                    "填系所時也包含全校適用的文件。不確定是哪個單位就不要填。"
-                    "填了單位時，results 只列這個單位的文件，other_units 另附其他單位最相關的 3 筆。")
-SORT_DESCRIPTION = ("relevance（預設）：最相關的在前。date：在相關的結果裡，有日期的由新到舊；沒有日期的（例如行事曆事項）"
-                    "留在原來的位置。適合問「最新」「最近」的公告。")
-ID_DESCRIPTION = "search 回傳的 id；也可以填收錄的網頁或檔案的網址。"
-PART_DESCRIPTION = "留空讀全文（太長給目錄和開頭）；填節號讀某一節；填 toc 只看目錄。"
+QUERY_DESCRIPTION = "關鍵字或問句（繁體中文、台灣用語）。"
+DETAIL_DESCRIPTION = ("passage：預設約 500 字；snippet：約 200 字，先瀏覽；"
+                      "full：前 5 筆給全文或命中章節＋目錄，其餘片段。")
+LIMIT_DESCRIPTION = "回傳筆數（1～50，預設 10）。"
+UNIT_DESCRIPTION = ("限定單位（全稱或簡稱，如「教務處」；填系所含全校適用文件，不確定勿填）。"
+                    "填寫時另附 other_units（其他單位最相關 3 筆）。")
+SORT_DESCRIPTION = "relevance：預設，依相關度；date：相關結果內有日期的由新到舊。"
+ID_DESCRIPTION = "文件 id 或已收錄網址。"
+PART_DESCRIPTION = "留空讀全文（過長給目錄與開頭）；填節號讀該節；填 toc 只看目錄。"
 # sent at the MCP handshake, before any call (fix round 2, 11-01; plan 2026-11-02 T9 wording; plan 2026-11-08 T4: no
 # unit, no site address, no year)
-INSTRUCTIONS = ("高師大校園資訊：搜尋已收錄的高師大網站的公開網頁、公告、附件與行事曆；收錄範圍和資料日期見每次回傳的 "
-                "coverage 與 data_as_of。回傳都是學校原文加上日期和出處，不含模型寫的句子。查詢請用繁體中文和台灣用語；"
-                "結果都不能回答問題時，先換幾個說法再查；仍然查不到，請照實告訴使用者查無資料，不要推測。"
+INSTRUCTIONS = ("高師大校園資訊：搜尋已收錄的高師大公開網頁、公告、附件與行事曆（範圍與截至日見 coverage、data_as_of）；"
+                "皆回傳學校原文、日期與出處，不含模型生成句。請用繁體中文與台灣用語查詢；"
+                "結果無法回答時先換幾個說法再查，仍無則照實說查無資料，不要推測。"
                 # spec 2026-11-29 §二.5: a near miss is not an answer, and nothing here is live
-                "搜到的文件若只是相近的單位、不同的屆別或過時的年份，沒有直接回答問題，請照實說查無現行資料，不要拿來湊答案；"
-                "資料每天更新一次，查不到即時的狀態（例如目前還剩多少名額、現在哪間教室空著）。")
+                "若僅搜到相近單位、不同屆別或過時年份而未直接回答，勿拿來湊答案；"
+                "每日更新一次，無法查即時狀態（如剩餘名額、當下空教室）。")
 
 # design 2026-11-16-mcp-interface-design §八: the texts built from the database (texts_for). Wording 【Claude】. The two
 # examples of the school's wording are alias groups whose comments say which word the site writes
 # (config/aliases.yaml: 學雜費 Q35, 交通車 N01). 不是學校的官方服務: the service is the owner's, not the school's.
 ORIENT_HEAD = "高師大校園資訊：整理自高師大 {sites} 個網站的公開資料，不是學校的官方服務。"
-ORIENT_IN = "收錄：各單位網站的公開網頁、公告與附件（PDF、Word、Excel 等；掃描檔和圖片裡的字由程式辨識，可能有錯字）{calendar}。"
-ORIENT_OUT = "沒有收錄：要登入的系統（選課、成績、校務行政、數位學習平台）、社群平台和校外網站的內容。"
-ORIENT_SOURCE = "回傳都是學校原文加上日期和出處，不含模型寫的句子；每筆的 data_as_of 是那個網站的資料截至日。"
+ORIENT_IN = "收錄：公開網頁、公告與附件（含掃描檔與圖片 OCR，偶有錯字）{calendar}。"
+ORIENT_OUT = "沒有收錄：要登入的系統（選課、成績、校務行政、學習平台）、社群與校外網站。"
+ORIENT_SOURCE = "皆回傳學校原文、日期與出處（無模型生成句）；每筆 data_as_of 為該站資料截至日。"
 ORIENT_UNITS = "收錄的單位："
 ORIENT_ADMIN = "行政單位（括號裡是底下的組）：{units}。"
 ORIENT_COLLEGES = "學院和系所：{colleges}。"
@@ -151,16 +143,15 @@ ORIENT_COLLEGE = "{name}（{campus}校區）：{depts}"
 ORIENT_COLLEGE_NO_CAMPUS = "{name}：{depts}"
 ORIENT_OTHER_DEPTS = "其他系所和學程：{depts}。"
 ORIENT_CENTRES = "中心：{units}。"
-ORIENT_HOW = ("查詢：請用繁體中文和台灣用語的關鍵字或問句。學校的寫法常和口語不同（例如學校寫「學雜費」不寫「學費」、"
-              "寫「交通車」不寫「校車」）；問某個單位的事，填 unit 或在查詢裡寫上單位名稱。結果都不能回答問題時，先換幾個說法再查；"
-              "仍然查不到，請照實告訴使用者查無資料，不要推測。"
+ORIENT_HOW = ("查詢：請用繁體中文與台灣用語；學校公文常與口語不同（如「學雜費」「交通車」），查特定單位可填 unit。"
+              "結果無法回答時先換幾個說法再查；仍無請照實說查無資料，不要推測。"
               # spec 2026-11-29 §二.5: a near miss is not an answer, and nothing here is live
-              "搜到的文件若只是相近的單位、不同的屆別或過時的年份，沒有直接回答問題，請照實說查無現行資料，不要拿來湊答案；"
-              "資料每天更新一次，查不到即時的狀態（例如目前還剩多少名額、現在哪間教室空著）。")
-SEARCH_WHAT = ("搜尋高師大 {sites} 個網站已收錄的公開網頁、公告、附件{calendar}，回傳學校原文、日期與出處。"
-               "收錄的單位有：{admin}等行政單位，{colleges}這 {n_colleges} 個學院的 {n_depts} 個系所，"
-               "以及 {n_centres} 個中心；要登入的系統和校外網站的內容沒有收錄。")
-SEARCH_FRESH = "各網站的資料截至日見每筆的 data_as_of。"
+              "若僅搜到相近單位、不同屆別或過時年份而未直接回答，勿湊答案；"
+              "每日更新一次，無法查即時狀態（如剩餘名額、當下空教室）。")
+SEARCH_WHAT = ("搜尋高師大 {sites} 個網站已收錄的公開網頁、公告、附件{calendar}，回傳學校原文、日期與出處"
+               "（涵蓋 {n_admin} 個行政單位、{n_colleges} 個學院 {n_depts} 個系所與 {n_centres} 個中心；"
+               "不含需登入系統與校外網站）。")
+SEARCH_FRESH = "各站資料截至日見每筆 data_as_of。"
 ADMIN, GROUP, COLLEGE, CENTRE = "行政单位", "行政组别", "学院", "中心"  # nknu.content.units.KINDS
 DEPT_KINDS = frozenset({"系所", "学程"})
 
@@ -282,8 +273,7 @@ def _texts(conn: sqlite3.Connection) -> Texts | None:
     if centres:
         lines.append(ORIENT_CENTRES.format(units="、".join(u.unit_id for u in centres)))
     lines += ["", ORIENT_HOW]
-    search = (SEARCH_WHAT.format(sites=sites, calendar=calendar, admin="、".join(u.unit_id for u in admin),
-                                 colleges="、".join(u.unit_id for u in colleges), n_colleges=len(colleges),
+    search = (SEARCH_WHAT.format(sites=sites, calendar=calendar, n_admin=len(admin), n_colleges=len(colleges),
                                  n_depts=len(depts), n_centres=len(centres))
               + SEARCH_HOW + SEARCH_FRESH)
     return Texts("\n".join(lines), search)
