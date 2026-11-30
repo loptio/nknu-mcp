@@ -38,6 +38,10 @@ description (server). coverage is a short object; an everyday answer has one not
 others come when the answer needs them; copies are counted (copies_count, other_formats); an address shows its
 Chinese letters (shown_url) and fetch takes it back; a cohort applies_to names is in the identity line. A database without sites rows (the skeleton, the 11-04 build, a hand-made one)
 answers with the texts of before, the head's data_as_of keyed by 教務處.
+
+11-30 (batch 2): a document the build found replaced by a newer version of its unit (docs.newer_doc_id) says so in
+newer_version, the newest one's id, title and date, in a search row (a 片段 row too) and a read; a database without
+the column says nothing.
 """
 
 from __future__ import annotations
@@ -75,8 +79,8 @@ READ_BUDGET_BYTES = 36_000  # fetch keeps the budget of before: one read page is
 FULL_CAP_CHARS = 3_000
 CONTEXT_CHARS = FULL_CAP_CHARS // 3  # hit sections shorter than this get their neighbours (review 11-01)
 # a result shown as a 片段 carries only these of its header (design §二: 「只给片段的那几笔，附带的资料精简」); the rest
-# (dates, applies_to, parent, copies) is in fetch
-LEAN_KEYS = ("id", "background", "identity", "title", "url", "data_as_of", "status")
+# (dates, applies_to, parent, copies) is in fetch; 11-30: newer_version too, which says the row is an old version
+LEAN_KEYS = ("id", "background", "identity", "title", "url", "data_as_of", "status", "newer_version")
 READ_CAP_CHARS = 10_000
 TOC_MAX = 60
 HEADING_MAX = 40
@@ -551,14 +555,25 @@ def _parent(conn: sqlite3.Connection, doc: sqlite3.Row) -> dict | None:
     return {"id": row[0], "title": row[1], "url": shown_url(row[2])} if row else None
 
 
+def _newer(conn: sqlite3.Connection, doc: sqlite3.Row) -> dict | None:
+    """11-30: the newest version of a document another of its unit replaces (docs.newer_doc_id, build._supersede):
+    its id, title and date; None for any other, and in a database without the column (pipeline-8 and before)."""
+    try:
+        row = conn.execute("SELECT n.doc_id, n.title, n.ident_date FROM docs d JOIN docs n ON n.doc_id = d.newer_doc_id"
+                           " WHERE d.doc_id = ?", (doc["doc_id"],)).fetchone()
+    except sqlite3.OperationalError:  # no such column
+        return None
+    return _compact({"id": row[0], "title": row[1], "date": row[2]}) if row else None
+
+
 def _header(conn: sqlite3.Connection, doc: sqlite3.Row, today: date) -> dict:
     """identity, title, url, data_as_of (its site's, plan 2026-11-08 T4: none in a database without sites), dates,
-    status, applies_to, parent."""
+    status, applies_to, parent; 11-30 newer_version (_newer)."""
     dates, applies = _dates(conn, doc["doc_id"]), _applies(conn, doc)
     return _compact({"identity": _identity(doc, dates, applies), "title": doc["title"], "url": shown_url(doc["url"]),
                      "data_as_of": _data_as_of(conn, doc["doc_id"]), "dates": _date_items(dates),
                      "status": _status(dates, today, _event_text(doc)), "applies_to": applies,
-                     "parent": _parent(conn, doc)})
+                     "parent": _parent(conn, doc), "newer_version": _newer(conn, doc)})
 
 
 def _event_text(doc: sqlite3.Row) -> str:

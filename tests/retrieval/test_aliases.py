@@ -64,6 +64,6 @@ def test_expand_ascii_member_is_a_whole_word():
 
 def test_seed_file():
     groups = load_aliases(SEED)
-    assert 10 <= len(groups) <= 20
+    assert 10 <= len(groups) <= 25  # 21 since 11-30 (B10: 遺失, 補發)
     assert any(set(WITHDRAW) <= set(g) for g in groups)
     assert any({"碩博士", "博碩士"} <= set(g) for g in groups)

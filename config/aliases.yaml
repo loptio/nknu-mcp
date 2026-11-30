@@ -29,3 +29,8 @@ groups:
   # beside what the school writes. Added by Claude; the owner 11-14: 「你加的改动：两组别名（學測、校車）……全部保留。」
   - [學測, 大學學科能力測驗, 學科能力測驗]  # the calendar event is 大學學科能力測驗 (N21)
   - [校車, 交通車]  # 總務處 writes 往返兩校區交通車時刻表; students say 校車 (N01)
+  # 11-30 (question B10 of research/eval_2026-11-18): students write 學生證弄丟、補辦; 教务处 writes 遺失、補發
+  # (《學生證遺失補換發作業》, 學生證掛失取件單). Counted on the library of 11-30: 遺失 983 documents, 弄丟 9, 丟失 14;
+  # 補發 435, 補辦 250 (the school's 補辦 is mostly 「事後不得補辦」 of a missed step: the reranker sorts those out)
+  - [遺失, 弄丟, 丟失]
+  - [補發, 補辦]

@@ -130,7 +130,10 @@ Plan 2026-11-14 T3, T4 and T6 (direction 2026-11-13 第 3、4、6 件):
   docs.valid_ay (the ROC academic year it belongs to), which hybrid.validity reads when HybridConfig.valid_decay is
   set. BuildReport.validity (meta validity_json) counts what expires per kind_class and per reason, and of the
   attachments on a document that expires what each clue kept from it (a fixed word in the title, a copy that does
-  not expire, a cohort): the count that stands in for an audit by hand.
+  not expire, a cohort): the count that stands in for an audit by hand. 11-30 (_supersede, nknu.content.versions): a
+  dated document another of its unit replaces (the whole texts alike, the titles the same but for years and version
+  words, a later day) expires too, and docs.newer_doc_id names the newest version; BuildReport.validity['superseded']
+  counts them.
 
 Ids (plan 2026-11-08 T1): a document's id is 'd' + its record's id, which assemble derives from the record's identity
 (nknu.content.ids; meta id_scheme). The build stops (BuildError 「编号撞了」) when one id stands for two keys or one key
@@ -294,6 +297,7 @@ from nknu.content.units import (
     reach,
     resolve,
 )
+from nknu.content.versions import Version, newer_versions
 from nknu.core import models
 from nknu.core.textnorm import CJK, alias_norm, norm_text, tokenize
 from nknu.core.timeutil import TAIPEI, today_tpe
@@ -491,7 +495,9 @@ class BuildReport:
     # 'why' (kind_class -> reason -> documents: EXPIRES_WHY and STAYS_WHY), 'attachments' (of those on a document that
     # expires: parent_expires, expire, kept, undated, clues: fixed_words, standing_copy, cohort), 'valid_ay' (where
     # each document's year came from: title, date, event, copy, none) and 'year_named' (documents that expire by the
-    # year their title names though it holds a fixed word or states a cohort: fixed_words, cohort)
+    # year their title names though it holds a fixed word or states a cohort: fixed_words, cohort); 11-30
+    # (_supersede) 'superseded' (the older versions another of their unit replaces, which expire and are counted in
+    # 'expires' too: compared, candidates, pairs, older, seconds, by_kind)
     validity: dict = field(default_factory=dict)
     # the owner, 11-15 (_stated_units): 'on' (False without a unit tree); 'stated', the documents whose page states
     # its publishing unit (the export's 公告单位); 'placed', those of them the unit tree names; 'as_written', the
@@ -576,6 +582,9 @@ class _Row:
     # plan 2026-11-14 T2 (main session, the same day): docs.rank_undated, a dated document one of whose merged copies
     # has no date; search gives it no less than an undated document gets (search._date_part)
     rank_undated: bool = False
+    # 11-30 (_supersede; nknu.content.versions): docs.newer_doc_id, the newest version of a document another of its
+    # unit replaces (it expires then); None for any other
+    newer: str | None = None
 
 
 def check_ids(records: list[Record]) -> None:
@@ -1482,6 +1491,36 @@ def _validity(rows: list[_Row], copies: Mapping[str, list[_Row]]) -> dict:
             "valid_ay": dict(sources),
             "year_named": {"fixed_words": sum(_fixed_words(r.doc.title) for r in dated),
                            "cohort": sum(bool(r.cohorts) for r in dated)}}
+
+
+def _supersede(rows: list[_Row], volumes: frozenset[str], valid: dict) -> dict:
+    """11-30 (pre-presentation tweaks batch 2; the user's design 「把被新版取代的旧版标进现有的过期机制」): a document
+    another of its unit replaces (nknu.content.versions.newer_versions: the whole texts alike, the titles agree, a
+    later day) expires, valid_ay as it was (its own year: it is dated), and row.newer names the newest version
+    (docs.newer_doc_id). hybrid.validity then discounts it by its age like any document that expires; the newest keeps
+    its weight. After _validity (which documents expire already) and with the tiers known (volumes: whole_volumes';
+    only the primary tier replaces). valid: _validity's report, whose 'expires' counts take these in; the report
+    returned is BuildReport.validity['superseded']: the module's counts and the documents now expiring per
+    kind_class."""
+    items = []
+    for r in rows:
+        day = r.rank_date or (r.ident.date if r.ident is not None else None)
+        if r.doc.kind_class == "event" or not r.doc.has_text or day is None:
+            continue
+        items.append(Version(r.doc.doc_id, r.doc.title, r.doc.text, r.doc.unit, day, may_age=not r.expires,
+                             may_lead=tier_of(r.doc.doc_id, r.dtype, r.doc.kind_raw, volumes) == PRIMARY,
+                             cohorts=frozenset((ay, onwards) for ay, onwards, _ in r.cohorts)))
+    newer, report = newer_versions(items)
+    by_id = {r.doc.doc_id: r for r in rows}
+    kinds: Counter[str] = Counter()
+    for old, new in newer.items():
+        r = by_id[old]
+        r.expires, r.newer = True, new
+        kinds[r.doc.kind_class] += 1
+    for kind, n in kinds.items():
+        valid["expires"][kind] = valid["expires"].get(kind, 0) + n
+    valid["expires"]["total"] += sum(kinds.values())
+    return {**report, "by_kind": dict(kinds)}
 
 
 def _file_digest(export_dir: Path, records: list[Record]) -> Callable[[str], str | None]:
@@ -2427,14 +2466,14 @@ def _write(path: Path, rows: list[_Row], meta: dict[str, str], counts: dict, sco
         conn.executemany(
             "INSERT INTO docs(doc_id, kind_class, kind_raw, title, url, unit, grp, parent_id, parent_title, linktext,"
             " has_text, text, chars, period_ay, period_sem, ident_date, ident_kind, doc_type, text_source, tier, site,"
-            " unit_line, date_line, expires, valid_ay, rank_date, rank_undated)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " unit_line, date_line, expires, valid_ay, rank_date, rank_undated, newer_doc_id)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [(r.doc.doc_id, r.doc.kind_class, r.doc.kind_raw, r.doc.title, r.doc.url, r.doc.unit, r.doc.grp,
               r.doc.parent_id, r.doc.parent_title, r.doc.linktext, int(r.doc.has_text), r.doc.text, len(r.doc.text),
               r.ay, r.sem, r.ident.date.isoformat() if r.ident else None, r.ident.kind if r.ident else None,
               r.dtype, r.doc.source, tier_of(r.doc.doc_id, r.dtype, r.doc.kind_raw, volumes), r.doc.site,
               r.unit.line, r.date_line, int(r.expires), r.valid_ay,
-              r.rank_date.isoformat() if r.rank_date else None, int(r.rank_undated)) for r in rows])
+              r.rank_date.isoformat() if r.rank_date else None, int(r.rank_undated), r.newer) for r in rows])
         conn.executemany("INSERT INTO doc_alias(alias, doc_id, why) VALUES (?, ?, ?)", aliases or [])
         conn.executemany("INSERT INTO doc_refs(doc_id, ref_id, zone, context) VALUES (?, ?, ?, ?)",
                          [(r.doc.doc_id, *ref) for r in rows for ref in r.doc.refs])
@@ -2656,6 +2695,8 @@ def build_sites(inputs: Sequence[tuple[Path, Path]], out: Path, *, server_dates:
     titled = _retitle(rows, label_titles)  # plan 2026-11-14 T4: before anything below reads a title
     dated = _event_lines(rows, by_event)  # plan 2026-11-14 T3
     valid = _validity(rows, copies)  # plan 2026-11-14 T6; spec 2026-11-16 §二
+    books = whole_volumes([r.doc for r in rows])  # 11-19: whole volumes are background (before _supersede: 11-30)
+    valid["superseded"] = _supersede(rows, books, valid)  # 11-30: an older version another replaces expires
     scope = unit_scope(docs, units) if units is not None else None
     _set_unit_words(rows, units, _applies(scope))
     id_aliases = _aliases(rows, copies)  # doc_alias (not config/aliases.yaml, the synonym groups)
@@ -2678,7 +2719,6 @@ def build_sites(inputs: Sequence[tuple[Path, Path]], out: Path, *, server_dates:
 
     attachments = [d for d in docs if d.kind_class == "attachment"]
     # 11-19: whole volumes are background; counted here as the documents the rule alone makes so
-    books = whole_volumes([r.doc for r in rows])
     made = sum(tier_of(r.doc.doc_id, r.dtype, r.doc.kind_raw) == PRIMARY for r in rows if r.doc.doc_id in books)
     tiers = Counter(tier_of(r.doc.doc_id, r.dtype, r.doc.kind_raw, books) for r in rows)
     event_docs = sum(d.kind_class == "event" for d in docs)
@@ -2915,6 +2955,12 @@ def _v6_words(report: BuildReport) -> list[str]:
     v = report.validity
     kinds = "、".join(f"{word} {v['expires'][kind]}" for kind, word in KIND_WORDS.items() if v["expires"].get(kind))
     out.append(f"会过期的文件 {v['expires']['total']} 份" + (f"（{kinds}）" if kinds else ""))
+    if sup := v.get("superseded"):
+        olds = "、".join(f"{word} {sup['by_kind'][kind]}" for kind, word in KIND_WORDS.items()
+                         if sup["by_kind"].get(kind))
+        out.append(f"其中被同单位新版取代的旧版 {sup['older']} 份" + (f"（{olds}）" if olds else "")
+                   + f"：比了 {sup['compared']} 份有日期的文件、{sup['candidates']} 对，认出 {sup['pairs']} 对，"
+                   f"{sup['seconds']} 秒")
     a = v["attachments"]
     if a["parent_expires"]:
         c = a["clues"]

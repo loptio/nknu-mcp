@@ -989,6 +989,13 @@ PROFILES = (SSO_NEWS, SSO_WEBIDX, SSO_CLV2, SSO_OSA, SSO_REGULATIONS, SSO_SOFTWA
 # forum; 1,976 pages of 成教所's 所友名錄). Until then every page of a kind had one title in the export: 「國立高雄師範大學
 # 單一登入 網路資訊平台」, 「國立高雄師範大學 總務處」 and 「所友名錄」. The cell's own words are the title, with no prefix
 _OUTLINE_CELL = '#ctl00_phMain_plCourseBasicData tr:has(td:first-child:lexbor-contains("{}")) td:last-child'
+# a class's table on the course query page (11-18; 11-30 the year and term the form shows chosen, by name: the page
+# gives them ids too, the tests' pages only names)
+_CLASS_CELL = ('form:has(#ctl00_phMain_uScheduleList_uTitle:not(:empty)) '
+               '#ctl00_phMain_uClass option[selected]:not([value=""])')
+_TABLE_HEADING = "#ctl00_phMain_uScheduleList_uTitle:not(:empty)"
+_TERM_CELLS = ('select[name$="uYearSemester$uYear"] option[selected]',
+               'select[name$="uYearSemester$uSemester"] option[selected]')
 PAGE_TITLES: tuple[PageTitle, ...] = (
     PageTitle(CNKNU.sites, r"/forumsview\.aspx$", "#lbl_PoTitle",
               "c.nknu 模板的讨论串：标题是提问的主题那一格（总务处讨论区 655 页，每页都有字）"),
@@ -1016,11 +1023,22 @@ PAGE_TITLES: tuple[PageTitle, ...] = (
     # (the first export with the class pages, 11-18 15:29: 27 of the 273 were titled 「--」, the one choice of the class
     # menu, without a value, where a department has no classes: general education, PE, the teacher programmes; those
     # take the table's own heading, 「<department>　課表」)
-    PageTitle(STU.sites, r"^/stu/scheduledepartment\.aspx$",
-              'form:has(#ctl00_phMain_uScheduleList_uTitle:not(:empty)) #ctl00_phMain_uClass option[selected]:not([value=""])',
-              "开课查询的班级课表页：标题是表单上选中的那个班（例：軟體工程與管理學系一年級）；没查出课表的查询页不套"),
-    PageTitle(STU.sites, r"^/stu/scheduledepartment\.aspx$", "#ctl00_phMain_uScheduleList_uTitle:not(:empty)",
-              "开课查询里没有班级的课表页（通识、体育、各学程：班级选单只有「--」）：标题是课表自己的小标题（系所名＋「課表」）"),
+    # 11-30 (pre-presentation tweaks, batch 2): the class and its term on the title. Titled by the class alone, a
+    # class's table lost to the course outlines (titled with their term) for 「軟體系大二這學期有哪些必修課」: the
+    # reranker read 「軟體工程與管理學系二年級」 with neither 課表 nor a term (0.32; 0.96 with this tail), and only a
+    # title that names its term gets the term's bonus. The year and term are the ones the form shows chosen
+    PageTitle(STU.sites, r"^/stu/scheduledepartment\.aspx$", _CLASS_CELL, "开课查询的班级课表页：标题是表单上选中的那个班，"
+              "后面带表单上选中的学年学期和「班級課表」（例：軟體工程與管理學系一年級（115學年度第一學期 班級課表））；"
+              "没查出课表的查询页不套",
+              tail=_TERM_CELLS, tail_words="（{0}學年度{1} 班級課表）"),
+    PageTitle(STU.sites, r"^/stu/scheduledepartment\.aspx$", _TABLE_HEADING,
+              "开课查询里没有班级的课表页（通识、体育、各学程：班级选单只有「--」）：标题是课表自己的小标题（系所名＋「課表」），"
+              "后面带学年学期（例：軍訓（選修） 課表（115學年度第一學期））",
+              tail=_TERM_CELLS, tail_words="（{0}學年度{1}）"),
+    PageTitle(STU.sites, r"^/stu/scheduledepartment\.aspx$", _CLASS_CELL,
+              "开课查询的班级课表页，表单上读不到学年学期的：标题只是那个班"),
+    PageTitle(STU.sites, r"^/stu/scheduledepartment\.aspx$", _TABLE_HEADING,
+              "开课查询里没有班级的课表页，读不到学年学期的：标题只是课表的小标题"),
     # a course outline (18weekssyllabusforenro.aspx, where syllabusforenro.aspx?syllabusno=… redirects): every page's
     # headings say 「教學大綱 Syllabus」 (1,676 pages with one title in that export); the course's name, Chinese then
     # English, is the third cell of the 科目名稱 row of 「課程資料」. A page that shows no outline (several teachers, none

@@ -109,7 +109,9 @@ SEARCH_HOW = ("預設回 10 筆，每筆給命中處約 500 字的學校原文�
               "每筆的 identity 是程式整理的單位、類型和日期，日期後面括號是它的來源"
               "（附件的日期是所屬網頁的日期或伺服器檔案時間，不一定是文件本身的修訂日）；"
               "copies_count 是同一份文件在別的網址的副本數，other_formats 是它的其他格式，"
-              "副本和其他格式的網址用 fetch 讀該筆。")
+              "副本和其他格式的網址用 fetch 讀該筆。"
+              # 11-30 (batch 2): an old version says which document replaces it (respond._newer)
+              "有 newer_version 的是舊版：同單位有內容大致相同、日期較新的版本，請以 newer_version 那份為準。")
 SEARCH_DESCRIPTION = ("搜尋已收錄的高師大網站的公開網頁、公告、附件與行事曆，回傳學校原文、日期與出處。"
                       + SEARCH_HOW + "收錄了哪些網站、資料截至何時，見每次回傳的 coverage 和 data_as_of。")
 FETCH_DESCRIPTION = ("用 search 回傳的 id 讀一份文件：part 留空讀全文（太長給目錄和開頭），part=節號讀某一節，"

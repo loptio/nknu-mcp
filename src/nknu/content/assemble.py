@@ -128,6 +128,9 @@ _FORMATS = "|".join(sorted(FORMAT_EXT, key=lambda e: (-len(e), e)))
 # a format word (fullmatch): pdf, PDF檔, (odt), 【doc版】, docx 格式
 _FORMAT_WORD = re.compile(rf"(?i)[\s(（\[【「]*\.?(?:{_FORMATS})\s*(?:檔|档|版|格式)?[\s)）\]】」]*")
 _NUMBER = re.compile(r"\d+")
+# 11-30: a number of one or two digits standing alone in a file name, and one of five or more (_same_numbers)
+_SLOT = re.compile(r"(?<!\d)\d{1,2}(?!\d)")
+_LONG = re.compile(r"\d{5,}")
 _EXTENSION = re.compile(r"[a-z0-9]{1,5}")
 _SEPARATOR = re.compile(r"[/\\]")  # an archive member's path separators
 CONTEXT_ZONES = {"content": 0, "attachments": 1}  # whose name a page's reference takes first: its text's, then its
@@ -741,9 +744,22 @@ def _siblings(x: _Attachment, cx: str, ax: str, y: _Attachment, cy: str, ay: str
     (anchors or file-name stems), and the same file name or two format words."""
     if cx != cy or x.ext == y.ext:
         return False
-    if _numbers(ax) != _numbers(ay) or _numbers(x.stem) != _numbers(y.stem):
+    if _numbers(ax) != _numbers(ay) or not _same_numbers(x.stem, y.stem):
         return False
     return x.stem.casefold() == y.stem.casefold() or bool(_FORMAT_WORD.fullmatch(ax) and _FORMAT_WORD.fullmatch(ay))
+
+
+def _same_numbers(a: str, b: str) -> bool:
+    """Two file-name stems tell no number apart: the same numbers; or, 11-30, the same long numbers (five digits or
+    more) and the same name once the short ones (one or two digits) are dropped. 教务处's forms page puts one
+    upload's formats on a row as file1_82195923.doc, file2_82195923.odt and file3_82195923.pdf, the leading number the
+    format's place: 106 such groups (231 files) of the library of 11-30 stood apart, the three formats of one form at
+    ranks 1, 2 and 7 of a search. A year grid's 1141a and 1142a still differ (four digits each, no long number)."""
+    if _numbers(a) == _numbers(b):
+        return True
+    a, b = unicodedata.normalize("NFKC", a), unicodedata.normalize("NFKC", b)
+    long_a = _LONG.findall(a)
+    return bool(long_a) and long_a == _LONG.findall(b) and _SLOT.sub("", a).casefold() == _SLOT.sub("", b).casefold()
 
 
 def read_again(wholes: Mapping[str, Whole], pages: Sequence[tuple[str, str, str, bool]]) -> list[Again]:

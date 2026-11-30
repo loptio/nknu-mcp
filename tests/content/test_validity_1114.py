@@ -7,7 +7,7 @@ holds a fixed word of rules and forms (辦法, 申請表 …); one that states a
 does not expire. A title that names a term or year expires whatever cohort it holds and whether it has a date or
 not, unless a fixed word stands before that year (a rule that notes the meeting which passed it) 【Claude; the last
 two since the review of 11-14: tests/content/test_review_1114c.py】, and an event always does. valid_ay: the year the title names, else the year of the identity date (it turns on 1 August), an
-event's last day's; the latest among a document and its merged copies 【Claude】. The schema is pipeline-8. The
+event's last day's; the latest among a document and its merged copies 【Claude】. The schema is pipeline-8 (9 since 11-30). The
 sentences are made up; no model loads."""
 
 from __future__ import annotations
@@ -67,8 +67,8 @@ def test_the_schema_has_the_two_columns_hybrid_reads():
     create_schema(conn)
     columns = {r[1]: (r[2], r[3], r[4]) for r in conn.execute("PRAGMA table_info(docs)")}
     assert columns["expires"] == ("INTEGER", 1, "0") and columns["valid_ay"] == ("INTEGER", 0, None)
-    assert SCHEMA_VERSION == "pipeline-8"
-    assert conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == ("pipeline-8",)
+    assert SCHEMA_VERSION == "pipeline-9"
+    assert conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == ("pipeline-9",)
     conn.execute("INSERT INTO docs(doc_id, kind_class, kind_raw, title, url, unit, has_text, chars)"
                  " VALUES ('d1', 'page', 'page', '甲', 'https://x.invalid/', '教務處', 0, 0)")
     assert conn.execute("SELECT expires, valid_ay FROM docs").fetchone() == (0, None)  # a row that names neither
@@ -257,7 +257,7 @@ def test_the_build_writes_the_two_columns(built):
     got = {r[0]: r[1:] for r in conn.execute("SELECT doc_id, expires, valid_ay FROM docs")}
     assert got == {IDS["notice"]: (1, 113), IDS["rule"]: (0, 112), IDS["page"]: (0, None), IDS["table"]: (1, 113),
                    IDS["form"]: (0, 113), IDS["map"]: (0, None), "eev1": (1, 115), "eev2": (1, 112)}
-    assert conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == ("pipeline-8",)
+    assert conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == ("pipeline-9",)
 
 
 def test_the_report_counts_what_expires_and_what_each_clue_kept(built):
@@ -268,7 +268,10 @@ def test_the_report_counts_what_expires_and_what_each_clue_kept(built):
                 "attachment": {"parent": 1, "fixed_words": 1, "undated": 1}, "event": {"event": 2}},
         "attachments": {"parent_expires": 2, "expire": 1, "kept": 1, "undated": 0,
                         "clues": {"fixed_words": 1, "standing_copy": 0, "cohort": 0}},
-        "valid_ay": {"date": 4, "event": 2, "none": 2}, "year_named": {"fixed_words": 0, "cohort": 0}}
+        "valid_ay": {"date": 4, "event": 2, "none": 2}, "year_named": {"fixed_words": 0, "cohort": 0},
+        # 11-30 (_supersede): no two versions of one document here; seconds as it took
+        "superseded": {"compared": 0, "candidates": 0, "pairs": 0, "older": 0, "by_kind": {},
+                       "seconds": report.validity["superseded"]["seconds"]}}
     assert json.loads(conn.execute("SELECT value FROM meta WHERE key = 'validity_json'").fetchone()[0]) == report.validity
     said = {reason for reasons in report.validity["why"].values() for reason in reasons}
     assert said <= {*build.EXPIRES_WHY, *build.STAYS_WHY}

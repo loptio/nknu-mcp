@@ -495,6 +495,16 @@ scp deploy/lab-pipeline/full_sync_install.sh nknu-lab:C:/nknu-transfer/tools/ful
 - 真资料检查 18/22，和 11-23 那次一样（没过的还是第 7、13、14、20 项）。
 - 面板跟着重装，这次不用 `FORCE=1`（10:00 又装了一次 `b4d0c2c`）；8770 对外服务也换成 `ba2c7ed`（见各自的 README）。
 
+11-30 19:00 那一次（第二批：格式合并、别名、新旧版，`research/mcp_tweaks_2026-11-30/batch2/README.md`）：改动还没提交，包是从工作区打的，git 的 index 和分支都不动：
+
+```
+export GIT_INDEX_FILE=/tmp/fs-idx && git read-tree HEAD && git add -A src config deploy/lab-pipeline tests/pipeline
+tree=$(git write-tree) && unset GIT_INDEX_FILE
+git archive --format=tar $tree src config deploy/lab-pipeline tests/pipeline > /tmp/full-sync.tar
+```
+
+（其余照上面算 sha256、scp、装。）208 个档对上，这条线的测试 118 个过；换之前的整份存在 `/work/previous/full-sync-20261130-190002.tar`。库的 schema 升成 `pipeline-9`（`docs.newer_doc_id`）。
+
 所以在 Mac 上直接跑 `pack.sh` 会把工作区里那些「先不要」的改动一起打进去；那些改动提交或丢掉以前，要照上面这样另外打包。`compose.yaml` 或 `nightly_ingest.cmd` 有改的话，另外 scp 到 `C:\nknu-transfer\build\`（旧的先改名留着）。装完跑一次 `... run --rm ingest status` 和 `... run --rm progress` 确认还读得到。
 
 **`/work/config` 里的设定档**（11-23 对过）：转文字、建库、面板都读这里（`NKNU_CONFIG_DIR=/work/config`）。

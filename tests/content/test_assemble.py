@@ -567,6 +567,25 @@ def test_the_format_with_the_most_text_stays_pdf_on_ties(tmp_path):
     assert "a2" not in by_id(records) and [f["_label"] for f in by_id(records)["a3"]["formats"]] == ["a2"]
 
 
+def test_numbered_format_slots_of_one_upload_merge(tmp_path):
+    # 11-30: 教务处's forms page names one upload's formats file1_<id>.doc, file2_<id>.odt, file3_<id>.pdf
+    row = ('<table><tr><td>1</td><td>修業/休學證明書遺失補發申請表</td><td><a href="f/file1_82195923.doc">doc</a> '
+           '<a href="f/file2_82195923.odt">odt</a> <a href="f/file3_82195923.pdf">pdf</a></td></tr></table>')
+    files = [(ACA + "f/file1_82195923.doc", [FORMS], ""), (ACA + "f/file2_82195923.odt", [FORMS], ""),
+             (ACA + "f/file3_82195923.pdf", [FORMS], BODY)]
+    r, report = links_export(tmp_path, [(FORMS, notice_html(body=row))], files)
+    assert "a2" not in r and "a3" not in r and [f["format"] for f in r["a4"]["formats"]] == ["doc", "odt"]
+    assert report.format_merged == 2
+
+
+def test_numbered_slots_of_two_uploads_stay_apart(tmp_path):
+    row = ('<table><tr><td>1</td><td>表單</td><td><a href="f/file1_82195923.doc">doc</a> '
+           '<a href="f/file2_82195924.pdf">pdf</a></td></tr></table>')
+    files = [(ACA + "f/file1_82195923.doc", [FORMS], ""), (ACA + "f/file2_82195924.pdf", [FORMS], BODY)]
+    r, report = links_export(tmp_path, [(FORMS, notice_html(body=row))], files)
+    assert {"a2", "a3"} <= set(r) and report.format_merged == 0
+
+
 def test_named_anchors_merge_when_their_file_names_match(tmp_path):
     html = notice_html(body='<p><a href="f/stop.pdf">停修申請表.pdf</a> <a href="f/stop.odt">停修申請表.odt</a></p>')
     r, report = links_export(tmp_path, [(NOTICE, html)], [(ACA + "f/stop.pdf", [NOTICE], BODY),

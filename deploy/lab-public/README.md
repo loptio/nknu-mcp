@@ -27,6 +27,7 @@
   - `pack.sh` 从这次起也带工作区的 `respond.py`：它和 `server.py` 要成对，只换其中一个，填了 unit 的搜索会出错。
   - 11-24 09:5x 照 git `ba2c7ed` 整份重装，跟实验室上的其他程序一起对齐 git。和上一版只差 `retrieval/hybrid.py`、`search.py`（`7f0e86d` 删掉不再用的开关，行为不变）。旧包留成 `public-src.1122b.tar`，旧的程序资料夹改名 `src.1122b`（这次没用 `rmdir`）。重启后 `/health` 正常、89,317 份，搜索答得出来，日志没有错误。
   - 11-30 00:3x 装了回传瘦身（`docs/superpowers/specs/2026-11-29-mcp-pre-presentation-tweaks.md` 第一批）：git `d1faaeb` 加上工作区的 `respond.py`、`server.py`、`web.py`（这三个档同一天提交在 `d1faaeb` 的下一个提交）。旧包留成 `public-src.1124.tar`，旧的程序资料夹改名 `src.1124`。**容器开着时改不了 `src` 的名字**（Windows 说找不到路径），要先 `docker compose … stop`、改名、解开，再 `start`。装好后 `/health` 正常、89,826 份，同一批 20 次搜索、3 次读取回来的文件和顺序都和改前一样，token 少约 13%（`research/mcp_tweaks_2026-11-30/compare.md`），日志没有错误。
+  - 11-30 19:00 装了第二批的回传：旧版那笔带 `newer_version`（最新版的编号、标题、日期），工具说明加一句（`research/mcp_tweaks_2026-11-30/batch2/README.md`）。这次是 git `503de67` 加上工作区的 `respond.py`、`server.py`（还没提交）。旧包留成 `public-src.1130a.tar`，旧的程序资料夹改名 `src.1130a`（先 `stop` 再改名）。`/health` 正常、89,806 份，搜索答得出来；库要到 12-01 凌晨换库以后才有 `newer_doc_id`，在那之前那一栏不会出现。
 
 ## 从 Mac 上看
 

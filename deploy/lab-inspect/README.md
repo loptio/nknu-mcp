@@ -4,6 +4,8 @@
 
 ## 现况（2026-11-24）
 
+- 11-30 19:21 重装：`INSTALLED` 2026-11-30T19:21:27 bea97438beca4d7f。`/work/src` 19:00 换成第二批（`research/mcp_tweaks_2026-11-30/batch2/README.md`，工作区还没提交），面板跟着抄；Datasette 的栏位说明加了 `newer_doc_id`。不用 `FORCE=1`；重启了 ops、datasette、mcp，models 没动。上一版在 `/work/inspect-code.prev`。
+
 - **装在实验室上的**：`INSTALLED` 2026-11-24T12:59:32 cd112859bd1635e2，git `a3520fb` 加上工作区还没提交的 `home.js`、`home.css`、`visits.py`：網站訪問量「即時」可以缩放和回看（用户 11-24：「可以滑动回看之前的走线以及放大缩小时间范围吗」）。
   - 滚轮或 `+`、`−` 缩放，范围 1 分钟到 24 小时。跟着现在时，右边缘固定在现在；
   - 拖曳或 `←`、`→` 往回看，最多 24 小时，时间轴改成台北钟点；

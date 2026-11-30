@@ -48,12 +48,12 @@ def day(iso: str) -> date:
 
 # ---------------------------------------------------------------- the schema
 
-def test_the_schema_has_the_column_and_is_still_pipeline_8():
+def test_the_schema_has_the_column():
     conn = sqlite3.connect(":memory:")
     create_schema(conn)
     columns = {r[1]: (r[2], r[3], r[4]) for r in conn.execute("PRAGMA table_info(docs)")}
     assert columns["rank_date"] == ("TEXT", 0, None)  # may be NULL: no date anywhere
-    assert SCHEMA_VERSION == "pipeline-8"  # the version of 11-14, which no database in use has yet
+    assert SCHEMA_VERSION == "pipeline-9"  # pipeline-8 of 11-14; 11-30 docs.newer_doc_id
     conn.execute("INSERT INTO docs(doc_id, kind_class, kind_raw, title, url, unit, has_text, chars)"
                  " VALUES ('d1', 'page', 'page', '甲', 'https://x.invalid/', '教務處', 0, 0)")
     assert conn.execute("SELECT rank_date FROM docs").fetchone() == (None,)
@@ -152,7 +152,7 @@ def test_the_build_writes_both_dates(copied):
     assert dates[tc.doc_id(tc.TG + "page.aspx?pn=3")] == (None, None)  # no copies, no date
     assert report.dedupe["rank_dates"] == {"dated": 2, "later": 2, "from_copy": 0, "undated_copy": 0}
     meta = dict(conn.execute("SELECT key, value FROM meta WHERE key IN ('dedupe_json', 'schema_version')"))
-    assert json.loads(meta["dedupe_json"]) == report.dedupe and meta["schema_version"] == "pipeline-8"
+    assert json.loads(meta["dedupe_json"]) == report.dedupe and meta["schema_version"] == "pipeline-9"
     # what the copies' list shows is each copy's own day, as before
     listed = json.loads(conn.execute("SELECT value FROM meta WHERE key = ?", ("copies:" + d["a_notice"],)).fetchone()[0])
     assert [c["date"] for c in listed] == ["2026-03-05", "2026-03-02"]
