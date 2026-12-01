@@ -4,6 +4,7 @@
 
 ## 现况（2026-11-24）
 
+- 12-01 08:25 重装：`INSTALLED` 2026-12-01T08:25:16 8d5dcecf05dfa73c，git `7f3778c` 加工作区的 `ops/pipeline.py`、`ops/panorama.py`、`retrieval/server.py`（一句「或把單位名稱寫進查詢」，和 8770 一样），都还没提交。改的是总览「這台電腦」：读数平常要有人开页面、而且上次读过超过 5 分钟才重读，一晚没人看，早上第一眼画的就是前一晚的数（12-01 08:16 打开，显示卡画的是 11-30 21:02 的 26%，其实 96%）。现在格子底下写「几点读的」，正在重读时写「正在重新讀」，总览 5 秒后自己再载一次，直到新读数出来。显示卡那一格另外问 Strata 有没有载着模型（容器里用 `host.docker.internal:47831` 问得到）：载着时图例写「本專案和 Strata」，待处理那行也写「Strata 載著」，不再把 Strata 的约 14 GB 算成本专案。不用 `FORCE=1`；重启了 ops、datasette、mcp，models 没动。上一版在 `/work/inspect-code.prev`。
 - 11-30 19:21 重装：`INSTALLED` 2026-11-30T19:21:27 bea97438beca4d7f。`/work/src` 19:00 换成第二批（`research/mcp_tweaks_2026-11-30/batch2/README.md`，工作区还没提交），面板跟着抄；Datasette 的栏位说明加了 `newer_doc_id`。不用 `FORCE=1`；重启了 ops、datasette、mcp，models 没动。上一版在 `/work/inspect-code.prev`。
 
 - **装在实验室上的**：`INSTALLED` 2026-11-24T12:59:32 cd112859bd1635e2，git `a3520fb` 加上工作区还没提交的 `home.js`、`home.css`、`visits.py`：網站訪問量「即時」可以缩放和回看（用户 11-24：「可以滑动回看之前的走线以及放大缩小时间范围吗」）。

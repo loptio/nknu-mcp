@@ -1238,6 +1238,7 @@ def test_the_machines_drives_are_said_and_one_running_out_lights_the_step(where,
 
     monkeypatch.setattr(pipeline.shutil, "disk_usage", disk_usage)
     monkeypatch.setattr(pipeline, "gpu_memory", lambda: (1229, 20480))
+    monkeypatch.setattr(pipeline, "strata_loaded", lambda: None)  # never ask a real Strata
     monkeypatch.setattr(pipeline, "memory", lambda: None)
     where.disks = (("C 槽", "/c"), ("D 槽", "/d"), ("E 槽", "/nowhere"))
     rows = {name: (tone, words) for name, tone, words in pipeline.machine(where)}

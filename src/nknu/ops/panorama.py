@@ -102,6 +102,8 @@ def machine_meters(snap: dict) -> list[dict]:
             detail, pct = f"還剩 {total - used:,.0f} GB，共 {total:,.0f}", used / total * 100
         else:
             detail, pct = f"用了 {used:.1f} GB，共 {total:.1f}", used / total * 100
+            if m.get("strata"):
+                detail += "，Strata 載著"
         sub = f"交換區 {m['swap']:.1f} GB" if m.get("swap") else ""
         out.append({"label": short.get(m["name"], m["name"]), "tone": m.get("tone") or "none",
                     "pct": min(100.0, max(0.0, pct)), "detail": detail, "sub": sub,
@@ -151,6 +153,7 @@ background:var(--sunk);border:1px solid var(--line);cursor:help;min-width:0}
 .mc-k::before{content:'';display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px}
 .mc-lp::before{background:var(--q4)}.mc-ls::before{background:var(--q2)}
 .mc-det{font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mc-at{margin:8px 0 0;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
 </style>"""
 
 
@@ -174,8 +177,11 @@ def machine_tiles(snap: dict) -> list[dict]:
         parts = [tuple(p) for p in m.get("parts") or [] if len(p) == 3]
         if not parts and read:
             parts = {"disk": [("用了", float(used), "o")], "ram": [("Docker 虛擬機", float(used), "p")]}.get(
-                kind, [("本專案", float(used), "p")])
-        if kind == "gpu":
+                kind, [("本專案和 Strata" if m.get("strata") else "本專案", float(used), "p")])
+        if kind == "gpu" and m.get("strata"):  # Strata asked by the reading (pipeline.strata_loaded)
+            tip = (f"Strata 現在載著 {m['strata']}，大部分是它的（約 14 GB）\n"
+                   "其餘是本專案：檢視台、對外服務、共用的檢索模型；Windows 讀不到每個程式各用多少，這裡是全部用量")
+        elif kind == "gpu":
             tip = ("本專案：檢視台、對外服務、共用的檢索模型；Windows 讀不到每個程式各用多少，這裡是全部用量；"
                    "Strata 載入時會拿走約 14 GB")
         elif kind == "ram":
@@ -241,8 +247,12 @@ def machine_block(snap: dict) -> str:
     tiles = machine_tiles(snap)
     if not tiles:
         return ""
+    # when it was read: a reading is kept until a page asks after it is 5 minutes old, so the first look after a quiet
+    # night shows the evening's numbers while a new reading runs (12-01: 26% shown, 96% true); 總覽 reloads then
+    at = pl.stamp(snap.get("at"))
+    when = (f"<p class='mc-at'>{e(at)} 讀的" + ("，正在重新讀" if snap.get("running") else "") + "</p>") if at else ""
     return (f"{MC_CSS}<section class='pn-card mc-card side-mc' aria-label='這台電腦'><div class='pn-chd'><h2>這台電腦</h2>"
-            f"</div><div class='mc-grid'>{''.join(machine_tile(i, t) for i, t in enumerate(tiles))}</div></section>")
+            f"</div><div class='mc-grid'>{''.join(machine_tile(i, t) for i, t in enumerate(tiles))}</div>{when}</section>")
 
 
 # -------------------------------------------------------------------------------------------- 待處理 | 日誌 | 已知
@@ -422,7 +432,9 @@ def page(snap: dict, tonight: dict, sites: dict, history: dict | None = None, *,
     vis = more.get("visits") or visits.month(None, None, now=now_of(tonight), recent=usage.get("days"))
     # read again in a few seconds while the steps are being read; after that the layer asks for the night's
     # signature and reloads only when it changed and nothing is being done on the page (OV-82)
-    again = f"<script>{AGAIN.replace('{ms}', '5000')}</script>" if reading else ""
+    # and again while a stale reading is being replaced (snap['running']): the first look after a quiet spell is drawn
+    # from the last reading, however old, and the new one takes about 15 s (12-01: 21:02's 26% shown at 08:16)
+    again = f"<script>{AGAIN.replace('{ms}', '5000')}</script>" if reading or snap.get("running") else ""
     stamp = built[:16].replace("T", " ")
     meta = f"<span data-tip='正式庫 {e(stamp)} 建好'>庫建於 {e(stamp[5:])}</span>" if stamp else ""
     content = (
