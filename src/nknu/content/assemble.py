@@ -70,8 +70,12 @@ keyed by the page URLs as the row lists them. The build titles and dates an atta
 Format siblings (G2): links to attachments on one row of one page make one record only when the row is not '', their
 contexts are equal, their extensions differ (document formats: FORMAT_EXT), no anchor or file-name stem differs from
 the other's in a number (a year grid's row holds editions, not formats), and either their file names match without
-the extension or both anchors are format words. A group holding one format twice stays apart. The one with the most
-text stays (PDF on ties) and lists the others in its formats, with their pages; they take no record of their own.
+the extension or both anchors are format words. A group holding one format twice stays apart. One stays and lists
+the others in its formats, with their pages; they take no record of their own. Which one (12-01): a PDF with a text
+layer that holds at least PDF_SHARE of the group's most distinct text (_distinct: its pairs of letters, a repetition
+counted once); else the one with the most distinct text (PDF on ties). A Word table's merged cell comes out once for
+every column it spans: a form's doc held ten times its PDF's characters with the same words, and kept for that it
+left both searches' candidates (A084).
 
     python -m nknu.content.assemble --export DIR --totext DIR --out corpus.json [--fallback PATH|--no-fallback]
         [--allow-pending]
@@ -125,6 +129,9 @@ TEXT_STATUSES = ("ok", "partial", "empty")  # to-text results whose text is the 
 SOURCES = ("totext", "fallback-1029", "none")
 FORMAT_EXT = frozenset({"pdf", "doc", "docx", "odt", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "rtf", "txt"})
 _FORMATS = "|".join(sorted(FORMAT_EXT, key=lambda e: (-len(e), e)))
+# 12-01: a text-layer PDF stays when it holds this share of its siblings' most distinct text 【Claude, by judgement:
+# on the library of 12-01 the 65 merged groups that kept a doc or odt over such a PDF held 1.00–1.04 times its text】
+PDF_SHARE = 0.8
 # a format word (fullmatch): pdf, PDF檔, (odt), 【doc版】, docx 格式
 _FORMAT_WORD = re.compile(rf"(?i)[\s(（\[【「]*\.?(?:{_FORMATS})\s*(?:檔|档|版|格式)?[\s)）\]】」]*")
 _NUMBER = re.compile(r"\d+")
@@ -227,6 +234,13 @@ class AssembleReport:
 def _chars(text: str) -> int:
     """Non-space characters outside [[img:…]] lines."""
     return sum(not c.isspace() for c in IMG_LINE.sub("", text))
+
+
+def _distinct(text: str) -> int:
+    """Distinct pairs of neighbouring letters (CJK characters, letters, digits) outside [[img:…]] lines: how much a
+    text says, a repeated passage counted once (format siblings, 12-01)."""
+    s = "".join(c for c in IMG_LINE.sub("", text) if c.isalnum())
+    return len({s[i:i + 2] for i in range(len(s) - 1)})
 
 
 def _ocr_added(result: dict) -> bool:
@@ -339,7 +353,7 @@ class _Attachment:
     row: int
     ext: str
     stem: str
-    chars: int
+    distinct: int  # _distinct of its text
     refs: _Refs
     dropped: bool = False
 
@@ -589,7 +603,7 @@ class _Assembly:
         record = self._record(self.ident(a.row), kind, url, a.file, row.get("标题") or "", text, row, source, a.status)
         ext = _extension(name, row.get("网址") or "", str(result.get("kind") or ""))
         stem = name[: -len(ext) - 1] if ext and name.lower().endswith("." + ext) else name
-        self.attachments.append(_Attachment(record, a.row, ext, stem, _chars(text), refs))
+        self.attachments.append(_Attachment(record, a.row, ext, stem, _distinct(text), refs))
         return [record]
 
     # ------------------------------------------------------------ passes after every row
@@ -699,7 +713,8 @@ class _Assembly:
         return all(any(keys & self.pages.pictures(page) for page in self.pages.at(u)) for u in refs.nav)
 
     def siblings(self) -> None:
-        """Format siblings (G2), folded into the one with the most text (PDF on ties)."""
+        """Format siblings (G2), folded into a text-layer PDF holding about the most distinct text, else into the one
+        holding the most (PDF on ties): the module docstring."""
         candidates = [att for att in self.attachments if att.ext in FORMAT_EXT]
         buckets: dict[str, list[tuple[_Attachment, str, str]]] = {}
         for att in candidates:
@@ -729,7 +744,10 @@ class _Assembly:
             if len({att.ext for att in group}) < len(group):
                 self.report.format_refused += 1
                 continue
-            keep = max(group, key=lambda att: (att.chars, att.ext == "pdf", -att.row))
+            most = max(att.distinct for att in group)
+            layer = [att for att in group if att.ext == "pdf" and att.record.get("kind") == "附件:pdf:有文字层"
+                     and att.distinct >= PDF_SHARE * most]
+            keep = max(layer or group, key=lambda att: (att.distinct, att.ext == "pdf", -att.row))
             for other in sorted((att for att in group if att is not keep), key=lambda att: att.row):
                 keep.record.setdefault("formats", []).append(
                     {"id": other.record["id"], "url": other.record["url"], "file": other.record["file"],

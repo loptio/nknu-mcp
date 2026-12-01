@@ -505,6 +505,12 @@ git archive --format=tar $tree src config deploy/lab-pipeline tests/pipeline > /
 
 （其余照上面算 sha256、scp、装。）208 个档对上，这条线的测试 118 个过；换之前的整份存在 `/work/previous/full-sync-20261130-190002.tar`。库的 schema 升成 `pipeline-9`（`docs.newer_doc_id`）。
 
+12-01 11:40 只换了一个档：`src/nknu/content/assemble.py`，合并格式时留哪份改成按不重复的内容比、差不多时留有文字层的 PDF（`research/mcp_tweaks_2026-11-30/batch2/README.md` 的「12-01 改了留哪份」）。
+- 实验室的这个档原来和 `HEAD`（`7f3778c`）一样，新档就是 `HEAD` 加这次的改动，还没提交。
+- 工作区里 `retrieval/web.py`、`retrieval/server.py`、`ops/` 也有没提交的改动，不归这次，所以没用 `pack.sh --with-src`，包里只放这一个档（`COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -cf lab-pipeline.tar src/nknu/content/assemble.py`，照样算 sha256、用 `install.sh` 装）。
+- 装完校验码对上（`aaef18f9…`），这条线的测试 118 个过；被换掉的档在 `/work/previous/lab-pipeline-20261201-114051.tar`。
+- 装之前在实验室用新档重跑过有格式合并的 18 站的组装（只写 `/tmp`，`batch2/formats_1201.py`）：152 组里 42 组不变、110 组换留的那份，108 组从 Word/ODT 换成 PDF。
+
 所以在 Mac 上直接跑 `pack.sh` 会把工作区里那些「先不要」的改动一起打进去；那些改动提交或丢掉以前，要照上面这样另外打包。`compose.yaml` 或 `nightly_ingest.cmd` 有改的话，另外 scp 到 `C:\nknu-transfer\build\`（旧的先改名留着）。装完跑一次 `... run --rm ingest status` 和 `... run --rm progress` 确认还读得到。
 
 **`/work/config` 里的设定档**（11-23 对过）：转文字、建库、面板都读这里（`NKNU_CONFIG_DIR=/work/config`）。
