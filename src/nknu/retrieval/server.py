@@ -143,7 +143,7 @@ ORIENT_COLLEGE = "{name}（{campus}校區）：{depts}"
 ORIENT_COLLEGE_NO_CAMPUS = "{name}：{depts}"
 ORIENT_OTHER_DEPTS = "其他系所和學程：{depts}。"
 ORIENT_CENTRES = "中心：{units}。"
-ORIENT_HOW = ("查詢：請用繁體中文與台灣用語；學校公文常與口語不同（如「學雜費」「交通車」），查特定單位可填 unit。"
+ORIENT_HOW = ("查詢：請用繁體中文與台灣用語；學校公文常與口語不同（如「學雜費」「交通車」），查特定單位可填 unit 或把單位名稱寫進查詢。"
               "結果無法回答時先換幾個說法再查；仍無請照實說查無資料，不要推測。"
               # spec 2026-11-29 §二.5: a near miss is not an answer, and nothing here is live
               "若僅搜到相近單位、不同屆別或過時年份而未直接回答，勿湊答案；"
