@@ -14,9 +14,10 @@
 
 设计：`docs/superpowers/specs/2026-11-21-outward-interfaces-design.md`。程序：`src/nknu/retrieval/public.py`（服务）、`web.py`（网页）、`server.py`（MCP 的两个工具）。测试：`tests/retrieval/test_public_1121.py`。
 
-## 现在的状态（2026-11-30）
+## 现在的状态（2026-12-01）
 
-- 装在实验室电脑上，容器 `nknu-public-public-1`，只开本机的 `127.0.0.1:8770`。**还没有对外网址**，外面连不到。
+- 装在实验室电脑上，容器 `nknu-public-public-1`，只开本机的 `127.0.0.1:8770`。
+- **12-01 10:2x 起有对外网址：`https://nknu-mcp.tail3615fc.ts.net`**（给 AI 填 `https://nknu-mcp.tail3615fc.ts.net/mcp`）。走 Tailscale Funnel，帐号是用户自己的 tailnet，实验室这台在 tailnet 里改名成 `nknu-mcp`（ssh 用 IP，不受影响）。`C:\nknu-transfer\public\.env` 照下面「真的对外时要做的」写好，`NKNU_TRUST_CF_HEADER=0`。从 tailnet 外（公网 DNS 解析到 Funnel 的中继）核对过：`/health` 200、`/.well-known/oauth-protected-resource` 404、说明页 200 且印的是这个网址、别的 Origin 打 `/mcp` 回 403、`/api/search` 和 MCP 的 `search` 都答得出来；实验室本机用别的主机名打仍回 421。还没有外部探测（下面第 4 步）。
 - 读的是正式库 `aca.db`，只读。每晚换库不用重启。
 - 两个算分模型用实验室上共用的那一份（检视台 compose 里的 `models` 服务，本机 8780 端口），这个服务自己不占显存，每次搜索约 1 秒。
 - 共用的那份没回应或在重启时，这个服务当场自己载一份接着答（那一次约 17 秒，之后占显存约 3 GB，到下次重启为止）。11-21 实测过：把模型服务的地址指到空端口，8 个问题各前 20 笔和平常完全一样。
@@ -28,6 +29,8 @@
   - 11-24 09:5x 照 git `ba2c7ed` 整份重装，跟实验室上的其他程序一起对齐 git。和上一版只差 `retrieval/hybrid.py`、`search.py`（`7f0e86d` 删掉不再用的开关，行为不变）。旧包留成 `public-src.1122b.tar`，旧的程序资料夹改名 `src.1122b`（这次没用 `rmdir`）。重启后 `/health` 正常、89,317 份，搜索答得出来，日志没有错误。
   - 11-30 00:3x 装了回传瘦身（`docs/superpowers/specs/2026-11-29-mcp-pre-presentation-tweaks.md` 第一批）：git `d1faaeb` 加上工作区的 `respond.py`、`server.py`、`web.py`（这三个档同一天提交在 `d1faaeb` 的下一个提交）。旧包留成 `public-src.1124.tar`，旧的程序资料夹改名 `src.1124`。**容器开着时改不了 `src` 的名字**（Windows 说找不到路径），要先 `docker compose … stop`、改名、解开，再 `start`。装好后 `/health` 正常、89,826 份，同一批 20 次搜索、3 次读取回来的文件和顺序都和改前一样，token 少约 13%（`research/mcp_tweaks_2026-11-30/compare.md`），日志没有错误。
   - 11-30 19:00 装了第二批的回传：旧版那笔带 `newer_version`（最新版的编号、标题、日期），工具说明加一句（`research/mcp_tweaks_2026-11-30/batch2/README.md`）。这次是 git `503de67` 加上工作区的 `respond.py`、`server.py`（还没提交）。旧包留成 `public-src.1130a.tar`，旧的程序资料夹改名 `src.1130a`（先 `stop` 再改名）。`/health` 正常、89,806 份，搜索答得出来；库要到 12-01 凌晨换库以后才有 `newer_doc_id`，在那之前那一栏不会出现。
+  - 11-30 22:06 用户自己装了说明瘦身（`7f3778c`），旧包留成 `public-src.1130b.tar`、旧资料夹 `src.1130b`。22:2x 再装一次：`7f3778c` 加上工作区 `server.py` 的一句「查特定單位可填 unit 或把單位名稱寫進查詢」（还没提交）。旧包留成 `public-src.1130c.tar`，旧资料夹改名 `src.1130c`。`/health` 正常、89,806 份，握手说明有这一句，日志没有错误。
+  - 12-01 11:4x 装了网页改版（只动 `web.py`：顶栏、首页大搜索框和数字卡、接 AI 的四张卡、收录说明按段折叠、结果的身份行变成小标签、文件页把转出来的 Markdown 标题和表格画成标题和表格；字都没改；测试 `tests/retrieval/test_web_1201.py`）。这次是 git `7f3778c` 加上工作区的 `web.py`、`server.py`（都还没提交）。旧包留成 `public-src.1130d.tar`，旧资料夹改名 `src.1130d`（先 `stop` 再改名）。从外面核对：`/health` 200、三种页都是新版、MCP `search` 照常，日志没有错误。改版时在 Mac 上预览：用对外网址的 `/api/*` 拿真资料、用工作区的 `web.py` 画页（脚本没进仓库）。
 
 ## 从 Mac 上看
 
@@ -124,6 +127,21 @@ ssh nknu-lab "powershell -NoProfile -Command Get-Content C:\nknu-transfer\public
    给 AI 填的网址是 `https://mcp.example.org/mcp`，结尾不要加斜线（`/mcp/` 会被转址，有些客户端不接受）。
 
 没写进白名单的主机名一律回 421。
+
+4. **外部探测**：Funnel 有不声不响停掉的已知问题，要在 UptimeRobot 或 Healthchecks.io 这类服务加一个每 5 分钟打 `/health` 的探测（要另开帐号，还没做）。
+
+### 现在用的 Tailscale Funnel
+
+在实验室电脑上（经 SSH 直接下，不用管理员）：
+
+```
+tailscale set --hostname=nknu-mcp          已做；网址里的机器名，公开以后不要再改
+tailscale funnel --bg 8770                 已做；第一次会印一个网址，要 tailnet 管理员在浏览器按允许
+tailscale funnel status                    看有没有开着
+tailscale funnel --https=443 off           关掉对外（服务本身照跑，本机照样连得到）
+```
+
+`--bg` 的设定存在 tailscaled 里，重开机后仍有效。Funnel 拿不到真实 IP，所有人合用每分钟 600 次的额度（`deploy/tunnel/README.md` 方案 B）。查询纪录不记 IP。
 
 ## 保护
 
