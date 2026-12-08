@@ -11,6 +11,7 @@ import fcntl
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -163,9 +164,13 @@ def lab(tmp_path: Path) -> Path:
 
 
 def run(script: str, crawl: Path, packed: Path, **env) -> subprocess.CompletedProcess:
+    # install.sh checks each copy loads with the `python3` on PATH; on the lab that is the crawler container's, which
+    # has the crawler's packages. Here it would be whatever python3 the machine has first (Homebrew's lacks httpx),
+    # so the interpreter running these tests goes first on PATH.
+    path = f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"
     return subprocess.run(["bash", str(packed / script)], capture_output=True, text=True, check=False,
-                          env={**os.environ, "CRAWL": str(crawl), "IN": str(packed), "HOST": str(packed),
-                               "ANY_HOUR": "1", **env})
+                          env={**os.environ, "PATH": path, "CRAWL": str(crawl), "IN": str(packed),
+                               "HOST": str(packed), "ANY_HOUR": "1", **env})
 
 
 @linux_tools
