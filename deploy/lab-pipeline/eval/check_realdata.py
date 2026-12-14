@@ -63,7 +63,7 @@ from nknu.content.documents import BEFORE, CALENDAR_SINCE, EVENT_KIND, FORMAT, o
 from nknu.content.ids import location_key
 from nknu.content.terms import Term, current_term, find_terms
 from nknu.core.timeutil import today_tpe
-from nknu.retrieval.respond import NOTE_DOWNGRADED, RESPONSE_BUDGET_BYTES, build_response, to_json
+from nknu.retrieval.respond import NOTE_DOWNGRADED, RESPONSE_BUDGET_BYTES, build_response, read_response, to_json
 from nknu.retrieval.search import search_docs
 from nknu.retrieval.server import aliases_of, default_search, texts_for
 
@@ -515,7 +515,9 @@ def check_copies(c: Ctx) -> Check:
                 twice.append((q, seen[key], r["id"]))
             seen.setdefault(key, r["id"])
     resp = c.respond("轉系")
-    example = next((r for r in resp.get("results", []) if r.get("copies")), None)
+    # a search counts a result's copies (copies_count, other_formats: spec 2026-11-29 §二.1); fetch lists them
+    example = next((r for r in resp.get("results", []) if r.get("copies_count") or r.get("other_formats")), None)
+    copies = read_response(c.conn, example["id"], "", today=c.today).get("copies", []) if example else []
     detail = [f"并掉的副本 {sum(merged.values())} 份（" + "、".join(f"{k} {n}" for k, n in sorted(merged.items(),
                                                                                 key=lambda x: -x[1])) + "）",
               f"留下的那份记着副本网址的：{listed} 份；{len(QUERIES)} 个查询里标题和全文都相同的结果出现两次的：{len(twice)}"
@@ -524,7 +526,7 @@ def check_copies(c: Ctx) -> Check:
         detail.append(f"例：搜「轉系」，{example['id']}（{short(example['title'])}）第 {example['rank']} 名，自己的网址 "
                       f"{short(unquote(example['url']), 70)}；copies："
                       + "；".join(f"{short(unquote(x['url']), 70)}（{x.get('date_type', '')} {x.get('date', '无日期')}，"
-                                 f"所属：{x.get('parent', {}).get('title', '没有所属网页')}）" for x in example["copies"]))
+                                 f"所属：{x.get('parent', {}).get('title', '没有所属网页')}）" for x in copies))
     return Check("同一份文件放在两个网址只出现一次（副本列在 copies）", not twice and listed > 0,
                  f"并掉 {sum(merged.values())} 份，结果里重复 {len(twice)}", detail)
 

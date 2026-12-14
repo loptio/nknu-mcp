@@ -550,21 +550,66 @@ def test_formats_of_one_row_become_one_record(tmp_path):
     assert report.format_merged == 2 and report.records == 2
 
 
-def test_the_format_with_the_most_text_stays_pdf_on_ties(tmp_path):
-    files = [(ACA + "f/w.pdf", [FORMS], BODY), (ACA + "f/w.doc", [FORMS], BODY)]
+OTHER_BODY = "申請表應經導師及系主任簽章後，於每學期開學三週內送交教務處註冊組辦理。"
+
+
+def pdf_and_doc(tmp_path: Path, pdf_text: str, doc_text: str, pdf_result: dict | None = None) -> dict[str, dict]:
+    """A forms row holding w.pdf (a2) and w.doc (a3), both read as PDFs (the doc keeps its extension, so it is not
+    the PDF): the records by label."""
     rows_html = notice_html(body=FORM_ROW.replace(' <a href="f/w.odt">odt</a>', ""))
     export_rows = [{"type": "网页", "url": FORMS, "file": "pages/0001.html", "data": rows_html, "title": "表單"}]
     results = {"1": ({"page": {"title": "表單", "album": "", "images": []}}, "表單")}
-    for n, (url, _linked, _text) in enumerate(files, start=2):
-        name = url.rsplit("/", 1)[-1]
-        export_rows.append({"type": "附件", "url": url, "file": f"files/{n:04d}-{name}", "title": name,
-                            "data": PDF + name.encode(), "linked": [FORMS]})  # both read as PDFs
-        results[str(n)] = ({"pages": 1, "page_starts": [0]}, BODY)
+    for n, (name, text, result) in enumerate((("w.pdf", pdf_text, pdf_result), ("w.doc", doc_text, None)), start=2):
+        export_rows.append({"type": "附件", "url": ACA + "f/" + name, "file": f"files/{n:04d}-{name}", "title": name,
+                            "data": PDF + name.encode(), "linked": [FORMS]})
+        results[str(n)] = (result or {"pages": 1, "page_starts": [0]}, text)
     records, _ = run_assemble(tmp_path, export_rows, results, old=None)
-    assert [f["_label"] for f in by_id(records)["a2"]["formats"]] == ["a3"]  # equal text: the PDF
-    results["3"] = ({"pages": 1, "page_starts": [0]}, BODY + "，附註")
-    records, _ = run_assemble(tmp_path / "again", export_rows, results, old=None)
-    assert "a2" not in by_id(records) and [f["_label"] for f in by_id(records)["a3"]["formats"]] == ["a2"]
+    return by_id(records)
+
+
+def test_the_text_layer_pdf_stays_when_another_format_holds_about_the_same(tmp_path):
+    r = pdf_and_doc(tmp_path, BODY, BODY)
+    assert [f["_label"] for f in r["a2"]["formats"]] == ["a3"]  # equal text: the PDF
+    r = pdf_and_doc(tmp_path / "note", BODY, BODY + "，附註")  # a word more: still the same form
+    assert "a3" not in r and [f["_label"] for f in r["a2"]["formats"]] == ["a3"]
+
+
+def test_a_format_that_repeats_itself_does_not_outweigh_the_pdf(tmp_path):
+    # 12-01: a Word table's merged cell comes out once for every column it spans, so the doc of a form held ten times
+    # the PDF's characters with the same words and, kept for that, fell out of both searches' candidates (A084)
+    repeated = "\n".join(" | ".join([BODY] * 4) for _ in range(3))
+    r = pdf_and_doc(tmp_path, BODY, repeated)
+    assert "a3" not in r and [f["_label"] for f in r["a2"]["formats"]] == ["a3"]
+
+
+def test_a_format_holding_clearly_more_stays(tmp_path):
+    r = pdf_and_doc(tmp_path, BODY, BODY + OTHER_BODY)  # the PDF holds half of the form
+    assert "a2" not in r and [f["_label"] for f in r["a3"]["formats"]] == ["a2"]
+
+
+def test_an_ocr_read_pdf_is_not_preferred_over_more_text(tmp_path):
+    ocr = {"pages": 1, "page_starts": [0], "ocr_pages": [{"lines": [BODY]}]}  # a scan: its words read by OCR
+    r = pdf_and_doc(tmp_path, BODY, BODY + "，附註", pdf_result=ocr)
+    assert "a2" not in r and [f["_label"] for f in r["a3"]["formats"]] == ["a2"]
+
+
+def test_numbered_format_slots_of_one_upload_merge(tmp_path):
+    # 11-30: 教务处's forms page names one upload's formats file1_<id>.doc, file2_<id>.odt, file3_<id>.pdf
+    row = ('<table><tr><td>1</td><td>修業/休學證明書遺失補發申請表</td><td><a href="f/file1_82195923.doc">doc</a> '
+           '<a href="f/file2_82195923.odt">odt</a> <a href="f/file3_82195923.pdf">pdf</a></td></tr></table>')
+    files = [(ACA + "f/file1_82195923.doc", [FORMS], ""), (ACA + "f/file2_82195923.odt", [FORMS], ""),
+             (ACA + "f/file3_82195923.pdf", [FORMS], BODY)]
+    r, report = links_export(tmp_path, [(FORMS, notice_html(body=row))], files)
+    assert "a2" not in r and "a3" not in r and [f["format"] for f in r["a4"]["formats"]] == ["doc", "odt"]
+    assert report.format_merged == 2
+
+
+def test_numbered_slots_of_two_uploads_stay_apart(tmp_path):
+    row = ('<table><tr><td>1</td><td>表單</td><td><a href="f/file1_82195923.doc">doc</a> '
+           '<a href="f/file2_82195924.pdf">pdf</a></td></tr></table>')
+    files = [(ACA + "f/file1_82195923.doc", [FORMS], ""), (ACA + "f/file2_82195924.pdf", [FORMS], BODY)]
+    r, report = links_export(tmp_path, [(FORMS, notice_html(body=row))], files)
+    assert {"a2", "a3"} <= set(r) and report.format_merged == 0
 
 
 def test_named_anchors_merge_when_their_file_names_match(tmp_path):

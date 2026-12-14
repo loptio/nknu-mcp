@@ -49,6 +49,7 @@ from urllib.parse import urlencode, urlsplit
 from nknu.ops.look import e, go_button, icon
 from nknu.ops.mcp_client import Exchange, McpClient, Session, approx_tokens
 from nknu.ops.search_page import why_url
+from nknu.retrieval.respond import coverage_words
 
 CALL, ARG = "call", "a."  # the tool to call; one argument: a.<its name>
 SNIP = 180  # characters of a result's text shown on its card before 「全文」 opens the rest 【Claude】
@@ -59,7 +60,8 @@ KIND_ICON = {"notice": "notice", "page": "page", "attachment": "attachment", "ev
 UNDERSTOOD = {"aliases": "同義詞", "terms": "學期", "cohorts": "屆別", "tokens": "詞"}
 BODY_KEYS = ("content", "text", "snippet", "passage", "summary")
 SHOWN = {"rank", "id", "identity", "title", "url", "data_as_of", "dates", "status", "content_type", "header", "more",
-         "background", "parent", "copies", *BODY_KEYS}  # a card's keys drawn on it; any other is listed under it
+         "background", "parent", "copies", "copies_count", "other_formats",
+         *BODY_KEYS}  # a card's keys drawn on it; any other is listed under it
 TOKEN_TIP = "估算：中文字每字約 1 個 token，其他字元約 3 個算 1 個；實際依各家模型的分詞而定"
 WAIT_WORDS = "服務剛重啟後的第一次要載入模型，約 30 秒"
 REQUIRED = "<b class='tr-req'>必填</b>"
@@ -646,6 +648,10 @@ def meta_tags(r: dict) -> list[str]:
     if copies:
         tip = "\n".join(_short_url(str(c.get("url") or c.get("id") or "")) for c in copies[:6])
         tags.append(f"<span data-tip-h='同一份文件在別的網址' data-tip='{e(tip)}'>副本 {len(copies)}</span>")
+    elif isinstance(n := r.get("copies_count"), int) and n:  # a search answer since 11-30 counts them; fetch lists them
+        tags.append(f"<span data-tip='同一份文件在別的網址；網址在 fetch 裡'>副本 {n}</span>")
+    if isinstance(fmts := r.get("other_formats"), list) and fmts:
+        tags.append(f"<span data-tip='同一份文件的其他格式'>也有 {e('、'.join(map(str, fmts)))}</span>")
     return tags
 
 
@@ -741,8 +747,8 @@ def _side_folds(answer: dict, *, skip: set[str]) -> str:
         out.append(f"<span class='tr-today num'>今天 {e(today.get('roc_date') or today.get('date') or '')} "
                    f"{e(today.get('weekday') or '')} {e(today.get('term') or '')}</span>")
     folds = []
-    if isinstance(answer.get("coverage"), str):
-        folds.append(_fold("收錄範圍", f"<div class='tr-words'>{e(answer['coverage'])}</div>"))
+    if isinstance(answer.get("coverage"), str | dict):  # a sentence, or the short object since 11-30
+        folds.append(_fold("收錄範圍", f"<div class='tr-words'>{e(coverage_words(answer['coverage']))}</div>"))
     notes = answer.get("notes")
     if isinstance(notes, list) and notes:
         folds.append(_fold(f"附註 {len(notes)}", "".join(f"<p class='tr-note'>{e(n)}</p>" for n in notes)))

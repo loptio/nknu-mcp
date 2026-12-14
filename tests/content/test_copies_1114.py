@@ -350,7 +350,9 @@ def test_a_copys_title_finds_the_kept_document_and_read_resolves_its_id(copied):
     d = IDS
     result = build_response(conn, search_docs(conn, "library_summer", today=TODAY, aliases=[]), today=TODAY)
     hit = next(r for r in result["results"] if r["id"] == d["a_file"])
-    assert [c["id"] for c in hit["copies"]] == [d["t_file"]] and respond.NOTE_COPIES in result["notes"]
+    assert hit["copies_count"] == 1  # search counts (11-30); fetch lists the copy and says what it is
+    whole = read_response(conn, d["a_file"], "", today=TODAY)
+    assert [c["id"] for c in whole["copies"]] == [d["t_file"]] and respond.NOTE_COPIES in whole["notes"]
     assert d["a_notice"] in [h.doc_id for h in search_docs(conn, "轉知 宿舍熱水", today=TODAY, aliases=[]).hits]
     read = read_response(conn, d["n_notice"], "", today=TODAY)
     assert read["id"] == d["a_notice"] and read["notes"][0] == f"【系統】這個編號是 {d['a_notice']} 的副本，以下是保留的那份。"

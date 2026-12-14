@@ -46,6 +46,11 @@ while docs.ident_date, the document's own, is what a response shows. The version
 came in on 11-14 and no database of it is in use yet (the two of that day's first rebuild, aca1114.db and
 sites111v6.db on the lab PC, say pipeline-8 without the column; search reads them, like any database without it, by
 ident_date as before).
+
+pipeline-9 (11-30, pre-presentation tweaks batch 2): docs.newer_doc_id, the newest version of a document another of its
+unit replaces (build._supersede, nknu.content.versions); such a document expires, and hybrid.validity discounts it by
+its age. A database without the column (pipeline-8 and before) shows no newer version; its old versions keep their
+weight as before.
 """
 
 from __future__ import annotations
@@ -55,7 +60,8 @@ import sqlite3
 # pipeline-6 (owner 11-09, blueprint item 15): sites.deleted_notices; pipeline-7 (item 22): sites.under_read;
 # pipeline-8 (plan 2026-11-14 T6, T3): docs.expires, docs.valid_ay and docs.date_line; and, the version kept (it is
 # of the same day and no database of it is in use yet), docs.rank_date (plan 2026-11-14 T2, completed)
-SCHEMA_VERSION = "pipeline-8"
+# pipeline-9 (11-30): docs.newer_doc_id
+SCHEMA_VERSION = "pipeline-9"
 # docs.doc_type: journal | exam | minutes | '' (build.doc_type, spec 2026-11-01 「排序 v2」); build.tier_of makes all
 # three background in docs.tier, which search ranks after the primary documents (addendum M2; plan 2026-11-08 T1)
 JOURNAL = "journal"  # 學報: issues, tables of contents, abstracts, papers; since 11-09 (owner, blueprint item 17)
@@ -117,11 +123,14 @@ CREATE TABLE docs (
                                             -- none of them is dated. search ranks by it (RankConfig.copy_dates);
                                             -- what a response shows stays ident_date (plan 2026-11-14 T2:
                                             -- build._rank_dates)
-    rank_undated INTEGER NOT NULL DEFAULT 0 -- 1: the document is dated but a copy merged into it has no date (a
+    rank_undated INTEGER NOT NULL DEFAULT 0, -- 1: the document is dated but a copy merged into it has no date (a
                                             -- rule's copy on a standing page); search then gives it no less than an
                                             -- undated document gets (plan 2026-11-14 T2: build._rank_dates;
                                             -- search._date_part). No comma in these comments: see the note on
                                             -- DROP COLUMN above
+    newer_doc_id TEXT                       -- pipeline-9 (11-30): the newest version of this document when another
+                                            -- of its unit replaces it (nknu.content.versions; build._supersede: it
+                                            -- expires then); NULL for any other. No comma: see DROP COLUMN above
 );
 
 CREATE TABLE sites (                 -- one row per export's site (plan 2026-11-08 T4; build._site_rows)

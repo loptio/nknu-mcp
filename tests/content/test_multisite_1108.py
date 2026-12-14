@@ -340,11 +340,11 @@ def test_each_result_shows_its_own_sites_date_and_the_texts_name_no_unit(two):
     dates = {r["id"]: r["data_as_of"] for r in resp["results"]}
     assert dates == {paths["notice"]: "2026-10-27", paths["detail"]: "2026-11-07", paths["form"]: "2026-11-07"}
     assert list(resp) == ["today", "coverage", "query", "found", "results", "notes"]  # no site list in the head
-    assert resp["coverage"] == respond.COVERAGE_SITES_OCR.format(
-        sites=2, calendar=respond.CALENDAR_PART, span="2026-10-27～2026-11-07", missing_pages=1, missing_files=3)
-    assert "2 個網站" in resp["coverage"] and "每筆結果附所屬網站的資料截至日期" in resp["coverage"]
+    # spec 2026-11-29 §二.3 (11-30): a short object; what is collected is said once, at the handshake
+    assert resp["coverage"] == {"sites": 2, "data_as_of": "2026-10-27～2026-11-07",
+                                "not_fetched": {"pages": 1, "files": 3}}
     assert resp["notes"][0] == respond.NOTE_RANKING_SITES and "教務處" not in resp["notes"][0]
-    assert "已收錄的網站" in respond.NOTE_RANKING_SITES and "已收錄的網站" in respond.NOTE_RANKING_HYBRID_SITES
+    assert "已收錄的網站" in respond.NOTE_RANKING_SITES and "教務處" not in respond.NOTE_RANKING_HYBRID_SITES
     hybrid = dataclasses.replace(search_docs(conn, "學分學程", today=TODAY, aliases=[]), ranking="hybrid")
     assert build_response(conn, hybrid, today=TODAY)["notes"][0] == respond.NOTE_RANKING_HYBRID_SITES
     none = build_response(conn, search_docs(conn, "!!!", today=TODAY, aliases=[]), today=TODAY)
@@ -368,7 +368,9 @@ def test_a_build_without_a_calendar_does_not_promise_one(tmp_path):
         coverage = build_response(conn, search_docs(conn, "!!!", today=TODAY, aliases=[]), today=TODAY)["coverage"]
     finally:
         conn.close()
-    assert "行事曆" not in coverage and "1 個網站" in coverage and "資料截至 2026-11-07，" in coverage
+    # the short coverage object (11-30) names no collection at all: what is collected is the handshake's, which
+    # names the calendar only when the database has events (tests/retrieval/test_orientation_1117.py)
+    assert coverage["sites"] == 1 and coverage["data_as_of"] == "2026-11-07" and "行事曆" not in str(coverage)
 
 
 def test_a_database_without_sites_answers_with_the_texts_of_before(tmp_path):

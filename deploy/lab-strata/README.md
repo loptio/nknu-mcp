@@ -121,7 +121,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\nknu-strata\unload_strata
 schtasks /create /tn nknu-strata-unload /tr "wscript.exe //B //Nologo C:\nknu-strata\unload_strata.vbs" /sc daily /st 00:45 /f
 ```
 
-## 验过什么（11-21）
+## 验过什么（11-21 起）
 
 - **验过**（当时 Strata 开着、没载模型）：
   - 本机接口在 47831，`/api/app/mode`、`/api/runtime`、`/api/serving`、`/v1/models` 都有回答。
@@ -133,5 +133,6 @@ schtasks /create /tn nknu-strata-unload /tr "wscript.exe //B //Nologo C:\nknu-st
   - 显卡：载入时我们这边（共用的两个打分模型加 Windows 桌面）占约 3.6 GB，Strata 拿了约 12.5 GB，合计约 16.2 GB，留下设定的 4 GB 预留。Strata 独占显卡时（11-04 自动调校）约用 17 GB、写出 54.6 token/秒。
   - 接我们的对外服务当工具（search、fetch）答题：一题 2.5～6 分钟，这个模型每轮常同时查两次、每次要 15～20 笔，上下文很快涨到十几万 token。
   - 卸下：`POST /api/native/instances/<编号>/unload` 成功，显卡从 16.2 GB 回到 3.8 GB。
-- **没验过**：`POST /api/models/unload`；载着模型时的自动卸下。
+- **12-01 查出并修好**：脚本原来只看 `/api/runtime`，看不到桌面程序或 `/api/native/operations` 载的模型，所以载着模型时也写「没载模型，不用卸」，没有卸（11-22 以来每晚 00:45 都没载模型，没出事；12-01 早上跑完题库时才露出来，显卡停在 19.7 GB）。改成先看 `/v1/models` 的 `meta.instanceId`、走 `/api/native/instances/<编号>/unload`，`/api/runtime` 里有的也照旧卸。10:31 装上实验室（旧的留成 `unload_strata.ps1.bak-1201`），空跑看得到 Qwen3.8-Flash-Next IQ3_S，正式跑卸下，显卡 19.6 → 4.7 GB。
+- **没验过**：`POST /api/models/unload`；模型正在回答时的卸下（等 5 分钟再试、满 60 分钟强制）。
 - Strata 改版后接口可能会变。自动卸下出问题时，`unload.log` 会写「出错」。

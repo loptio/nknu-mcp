@@ -1,7 +1,7 @@
 [project]
 name = "nknu-facts"
 version = "1.0.0"
-description = "NKNU campus fact layer exposed over MCP (read-only, no LLM in the serving path)"
+description = "Read-only hybrid retrieval MCP server for National Kaohsiung Normal University public campus information (zero-LLM serving path)"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.13,<3.14"
@@ -22,6 +22,11 @@ dependencies = [
     "lxml",
     "protego>=0.7.0",
 ]
+
+[project.urls]
+Homepage = "https://nknu-mcp.tail3615fc.ts.net"
+Repository = "https://github.com/loptio/nknu-mcp"
+Issues = "https://github.com/loptio/nknu-mcp/issues"
 
 [project.optional-dependencies]
 # `nknu archive jscheck` (round-1 design §8.4): Playwright drives this machine's own Chrome (channel chrome), so no

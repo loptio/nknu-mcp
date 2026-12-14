@@ -60,6 +60,7 @@ databases:
           valid_ay: 所屬學年：算「還有效」的折扣時用的學年。
           rank_date: 排序日期：它和併進它的副本裡最新的日期，排新舊時用。
           rank_undated: 副本缺日期：1＝併進它的副本裡有沒日期的。
+          newer_doc_id: 新版：同單位有內容大致相同、日期較新的版本時，最新那份的編號；這份就算會過期。
       sites:
         description: 一列一個網站：從哪份匯出建的、資料截到哪天、有幾份文件。
         label_column: name

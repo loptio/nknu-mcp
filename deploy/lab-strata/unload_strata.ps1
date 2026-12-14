@@ -2,9 +2,12 @@
 # Run by the scheduled task nknu-strata-unload at 00:45 through unload_strata.vbs (no window). See README.md.
 #
 # Strata's local host (node, E:\Strata\host\server) listens on 127.0.0.1 at a port the desktop app picks; it takes
-# local calls without a key. GET /api/runtime lists the loaded models; POST /api/runtime/<id>/unload unloads one and
-# answers 409 while it is still answering a request, so a busy model is retried every 5 minutes; after -WaitMinutes
-# POST /api/models/unload unloads it anyway. Nothing loaded or Strata not running: it only writes a line in the log.
+# local calls without a key. A model the desktop app (or POST /api/native/operations) loaded is listed only in
+# /v1/models, with meta.instanceId, and unloads through POST /api/native/instances/<id>/unload; /api/runtime does not
+# list it (until 12-01 this script read /api/runtime alone and never saw such a model). Models in /api/runtime unload
+# through POST /api/runtime/<id>/unload. A 409 means still answering a request, so a busy model is retried every
+# 5 minutes; after -WaitMinutes POST /api/models/unload unloads it anyway. Nothing loaded or Strata not running: it
+# only writes a line in the log.
 param([switch]$DryRun, [int]$WaitMinutes = 60)
 
 $ErrorActionPreference = 'Stop'
@@ -37,6 +40,23 @@ function Find-StrataHost {
     return $null
 }
 
+function Loaded([string]$base) {
+    $out = @()
+    foreach ($m in @((Invoke-RestMethod -Uri "$base/v1/models" -TimeoutSec 15).data)) {
+        if ($m -and $m.meta -and $m.meta.instanceId) {
+            $name = if ($m.meta.label) { "$($m.meta.label)" } else { "$($m.id)" }
+            $out += @{ name = $name
+                       url = "$base/api/native/instances/$([uri]::EscapeDataString($m.meta.instanceId))/unload" }
+        }
+    }
+    foreach ($i in @((Invoke-RestMethod -Uri "$base/api/runtime" -TimeoutSec 15).instances)) {
+        if ($i -and $i.id) {
+            $out += @{ name = "$($i.id)"; url = "$base/api/runtime/$([uri]::EscapeDataString($i.id))/unload" }
+        }
+    }
+    return ,$out
+}
+
 function StatusOf($err) {
     try { return [int]$err.Exception.Response.StatusCode } catch { return 0 }
 }
@@ -47,20 +67,21 @@ try {
 
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     while ($true) {
-        $ids = @((Invoke-RestMethod -Uri "$base/api/runtime" -TimeoutSec 15).instances | ForEach-Object { $_.id })
-        if ($ids.Count -eq 0) { Say "Strata 开着、没载模型，不用卸。显卡已用 $(GpuUsed) MiB。"; exit 0 }
-        if ($DryRun) { Say "空跑：载着 $($ids -join ', ')，正式跑会卸下。显卡已用 $(GpuUsed) MiB。"; exit 0 }
+        $models = Loaded $base
+        if ($models.Count -eq 0) { Say "Strata 开着、没载模型，不用卸。显卡已用 $(GpuUsed) MiB。"; exit 0 }
+        $names = ($models | ForEach-Object { $_.name }) -join ', '
+        if ($DryRun) { Say "空跑：载着 $names，正式跑会卸下。显卡已用 $(GpuUsed) MiB。"; exit 0 }
 
-        $before = GpuUsed
+        if (-not $before) { $before = GpuUsed }
         $busy = $false
-        foreach ($id in $ids) {
-            $url = "$base/api/runtime/$([uri]::EscapeDataString($id))/unload"
+        foreach ($m in $models) {
             try {
-                Invoke-RestMethod -Method Post -Uri $url -ContentType 'application/json' -Body '{}' -TimeoutSec 300 | Out-Null
-                Say "卸下了 $id。"
+                Invoke-RestMethod -Method Post -Uri $m.url -ContentType 'application/json' -Body '{}' -TimeoutSec 300 |
+                    Out-Null
+                Say "卸下了 $($m.name)。"
             } catch {
                 $code = StatusOf $_
-                if ($code -eq 409) { $busy = $true; Say "$id 还在回答问题，5 分钟后再试。" }
+                if ($code -eq 409) { $busy = $true; Say "$($m.name) 还在回答问题，5 分钟后再试。" }
                 elseif ($code -ne 404) { throw }
             }
         }

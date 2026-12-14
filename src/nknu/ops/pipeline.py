@@ -1960,6 +1960,26 @@ def gpu_memory() -> tuple[int, int] | None:
     return (used, total) if total else None
 
 
+# Strata's local API on the lab PC, as a container reaches it (Docker Desktop passes host.docker.internal to the
+# host's 127.0.0.1: checked 2026-12-01). Loaded, it takes about 14 GB of the card's 20; Windows cannot say how much
+# each program uses, so the panel asks Strata itself whether a model is loaded and says so beside the card's use.
+STRATA_MODELS = "http://host.docker.internal:47831/v1/models"
+
+
+def strata_loaded(url: str = STRATA_MODELS) -> str | None:
+    """The label of the model Strata has loaded ('Qwen3.8-Flash-Next IQ3_S'), None when none is loaded or Strata does
+    not answer (closed, or not on this machine)."""
+    try:
+        with urllib.request.urlopen(url, timeout=3) as resp:
+            models = json.loads(resp.read().decode("utf-8")).get("data") or []
+    except (urllib.error.URLError, OSError, ValueError, AttributeError):
+        return None
+    if not models:
+        return None
+    first = models[0] if isinstance(models[0], dict) else {}
+    return str((first.get("meta") or {}).get("label") or first.get("id") or "a model")
+
+
 MEMINFO = Path("/proc/meminfo")
 MEM_WARN = 0.10  # Docker's memory with less than this share available: worth a look 【Claude】
 
@@ -2050,9 +2070,12 @@ def machine_read(where: Where, now: datetime | None = None) -> list[dict]:
                      "used": round((total - free) / GB, 1), "total": round(total / GB, 1), "swap": round(swap / GB, 1)})
     if gpu := gpu_memory():
         used, total = gpu
+        strata = strata_loaded()
         rows.append({"name": "顯示卡記憶體", "tone": WARN if used / total > 0.92 else OK,
-                     "words": f"用了 {used / 1024:.1f} GB（共 {total / 1024:.1f} GB）",
-                     "used": round(used / 1024, 1), "total": round(total / 1024, 1)})
+                     "words": f"用了 {used / 1024:.1f} GB（共 {total / 1024:.1f} GB）"
+                              + (f"；Strata 載著 {strata}" if strata else ""),
+                     "used": round(used / 1024, 1), "total": round(total / 1024, 1),
+                     **({"strata": strata} if strata else {})})
     return rows
 
 

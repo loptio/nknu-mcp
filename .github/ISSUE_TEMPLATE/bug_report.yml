@@ -1,0 +1,24 @@
+name: Bug Report
+description: 回報 MCP 端點、檢索排序、文件解析或爬蟲相關異常
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: 影響模組
+      options:
+        - MCP / Web / HTTP API (retrieval)
+        - 檢索排序與切段 (content / retrieval)
+        - 文件轉文字與 OCR (totext)
+        - 爬蟲與排程 (archive)
+        - 部署與文件 (deploy / docs)
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 重現步驟與環境
+      description: 請提供使用的 AI 客戶端（如 Claude Desktop / Cursor / VS Code）或執行指令，以及預期／實際結果。
+    validations:
+      required: true

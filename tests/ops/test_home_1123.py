@@ -627,6 +627,68 @@ def test_the_machine_is_three_pictures_filling_like_water_the_projects_part_in_v
     assert panorama.machine_block({"steps": []}) == ""
 
 
+def test_a_stale_reading_says_when_it_was_read_and_the_page_comes_back_when_the_new_one_ends():
+    # 12-01: 總覽 opened at 08:16 after a quiet night showed 21:02's reading (26%) while the card was at 96%
+    old = snap(at="2026-11-30T21:02:10+08:00", running=True)
+    page = front(s=old)
+    assert "location.replace" in page  # read again in 5 s: the new reading takes about 15 s
+    when = LexborHTMLParser(panorama.machine_block(old)).css_first(".mc-at").text()
+    assert when == "11-30 21:02 讀的，正在重新讀"
+    fresh = snap(at="2026-12-01T08:17:08+08:00", running=False)
+    assert "location.replace" not in front(s=fresh)
+    assert LexborHTMLParser(panorama.machine_block(fresh)).css_first(".mc-at").text() == "12-01 08:17 讀的"
+
+
+def test_with_strata_loaded_the_card_is_not_said_to_be_the_projects_alone():
+    s = snap()
+    gpu = s["steps"][0]["nums"]["machine"][2]
+    gpu.update(used=19.2, tone=WARN, strata="Qwen3.8-Flash-Next IQ3_S")
+    tile = LexborHTMLParser(panorama.machine_block(s)).css(".mc")[2]
+    assert tile.css_first(".mc-legend").text() == "本專案和 Strata 19.2 GB"
+    assert tile.attributes["data-tip-h"] == "顯示卡 · 用了 96%"  # no 本專案 share claimed
+    assert tile.attributes["data-tip"].startswith("Strata 現在載著 Qwen3.8-Flash-Next IQ3_S")
+    assert all(len(line) <= 90 for line in tile.attributes["data-tip"].split("\n"))
+    (meter,) = [x for x in panorama.machine_meters(s) if x["label"] == "顯示卡"]
+    assert meter["detail"] == "用了 19.2 GB，共 20.0，Strata 載著"
+
+
+def test_strata_is_asked_whether_a_model_is_loaded(monkeypatch):
+    answers = {"loaded": {"object": "list", "data": [{"id": "iq3_s", "meta": {"label": "Qwen3.8-Flash-Next IQ3_S"}}]},
+               "empty": {"object": "list", "data": []}}
+
+    class Resp:
+        def __init__(self, body):
+            self.body = json.dumps(body).encode()
+
+        def read(self):
+            return self.body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def urlopen(url, timeout):
+        if url == "closed":
+            raise pl.urllib.error.URLError("refused")
+        return Resp(answers[url])
+
+    monkeypatch.setattr(pl.urllib.request, "urlopen", urlopen)
+    assert pl.strata_loaded("loaded") == "Qwen3.8-Flash-Next IQ3_S"
+    assert pl.strata_loaded("empty") is None and pl.strata_loaded("closed") is None
+    monkeypatch.setattr(pl, "gpu_memory", lambda: (19725, 20475))
+    monkeypatch.setattr(pl, "strata_loaded", lambda: "Qwen3.8-Flash-Next IQ3_S")
+    monkeypatch.setattr(pl, "memory", lambda: None)
+    where = SimpleNamespace(disks=(), machine=None)
+    (row,) = pl.machine_read(where)
+    assert row["strata"] == "Qwen3.8-Flash-Next IQ3_S" and row["tone"] == WARN
+    assert row["words"] == "用了 19.3 GB（共 20.0 GB）；Strata 載著 Qwen3.8-Flash-Next IQ3_S"
+    monkeypatch.setattr(pl, "strata_loaded", lambda: None)
+    (row,) = pl.machine_read(where)
+    assert "strata" not in row and "Strata" not in row["words"]
+
+
 def probe_file(tmp_path: Path, at_: str, *, nknu: float = 68, docker: float = 180.6, strata: float = 153.8) -> Path:
     """The lab's measurement (deploy/lab-inspect/machine/probe.ps1) as it writes it: UTF-8 with a BOM, bytes."""
     gb = 1024 ** 3

@@ -237,12 +237,15 @@ def test_the_query_form_s_own_controls_are_no_gap_of_a_class_page():
 
 def test_a_class_page_s_title_is_its_class_and_the_query_page_keeps_its_own():
     rules = profiles.page_title_rules(scope.canonical(CLASS_URL))
-    assert len(rules) == 4  # the class, the table's heading; 11-19: the form's caption, the page's h3
+    # the class, the table's heading, each with the form's year and term (11-30) and then without; 11-19: the form's
+    # caption, the page's h3
+    assert len(rules) == 6
     shown = LexborHTMLParser(_page("D", "1", "201", "A101", "A101")).css_first(rules[0].title)
     assert shown is not None and shown.text(strip=True) == "甲系一年級"
-    for rule in rules[:2]:  # nothing searched: neither cell
+    for rule in rules[:4]:  # nothing searched: none of the four cells
         assert LexborHTMLParser(_page("D", "1", None, None, None)).css_first(rule.title) is None
-    assert export.page_title(LexborHTMLParser(_page("D", "1", "201", "A101", "A101")), CLASS_URL, SITE) == "甲系一年級"
+    assert export.page_title(LexborHTMLParser(_page("D", "1", "201", "A101", "A101")), CLASS_URL, SITE) == (
+        "甲系一年級（115學年度第一學期 班級課表）")
     assert export.page_title(LexborHTMLParser(_page("D", "1", None, None, None)), CLASS_URL, SITE) == "校務平台"
 
 
@@ -255,7 +258,13 @@ def test_a_class_page_with_no_class_is_titled_by_its_table_s_heading():
         '<option value="A000">甲系全年級選課用</option>', '<option selected="selected" value="">--</option>').replace(
         '<h4 id="ctl00_phMain_uScheduleList_uTitle">課表</h4>', '<h4 id="ctl00_phMain_uScheduleList_uTitle">甲學程　課表</h4>')
     assert 'value="">--</option>' in page and "甲系一年級</option>" not in page
-    assert export.page_title(LexborHTMLParser(page), CLASS_URL, SITE) == "甲學程 課表"
+    assert export.page_title(LexborHTMLParser(page), CLASS_URL, SITE) == "甲學程 課表（115學年度第一學期）"
+
+
+def test_a_class_page_whose_form_shows_no_term_keeps_its_class_alone():
+    """11-30: the term comes from the form's chosen year and term; a page without them is titled as before."""
+    page = _page("D", "1", "201", "A101", "A101").replace(' selected="selected" value="115"', ' value="115"')
+    assert export.page_title(LexborHTMLParser(page), CLASS_URL, SITE) == "甲系一年級"
 
 
 OUTLINE_URL = BASE + "18weekssyllabusforenro.aspx?syllabusno=1150000001"

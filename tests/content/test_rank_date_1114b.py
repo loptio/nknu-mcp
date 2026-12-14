@@ -23,7 +23,7 @@ from nknu.content import build
 from nknu.content.corpus import PageMeta, Record
 from nknu.content.documents import build_documents
 from nknu.content.schema import SCHEMA_VERSION, create_schema
-from nknu.retrieval.respond import build_response
+from nknu.retrieval.respond import build_response, read_response
 from nknu.retrieval.search import RankConfig, search_docs
 from tests.content import test_build as tb
 from tests.content import test_copies_1114 as tc
@@ -48,12 +48,12 @@ def day(iso: str) -> date:
 
 # ---------------------------------------------------------------- the schema
 
-def test_the_schema_has_the_column_and_is_still_pipeline_8():
+def test_the_schema_has_the_column():
     conn = sqlite3.connect(":memory:")
     create_schema(conn)
     columns = {r[1]: (r[2], r[3], r[4]) for r in conn.execute("PRAGMA table_info(docs)")}
     assert columns["rank_date"] == ("TEXT", 0, None)  # may be NULL: no date anywhere
-    assert SCHEMA_VERSION == "pipeline-8"  # the version of 11-14, which no database in use has yet
+    assert SCHEMA_VERSION == "pipeline-9"  # pipeline-8 of 11-14; 11-30 docs.newer_doc_id
     conn.execute("INSERT INTO docs(doc_id, kind_class, kind_raw, title, url, unit, has_text, chars)"
                  " VALUES ('d1', 'page', 'page', '甲', 'https://x.invalid/', '教務處', 0, 0)")
     assert conn.execute("SELECT rank_date FROM docs").fetchone() == (None,)
@@ -152,7 +152,7 @@ def test_the_build_writes_both_dates(copied):
     assert dates[tc.doc_id(tc.TG + "page.aspx?pn=3")] == (None, None)  # no copies, no date
     assert report.dedupe["rank_dates"] == {"dated": 2, "later": 2, "from_copy": 0, "undated_copy": 0}
     meta = dict(conn.execute("SELECT key, value FROM meta WHERE key IN ('dedupe_json', 'schema_version')"))
-    assert json.loads(meta["dedupe_json"]) == report.dedupe and meta["schema_version"] == "pipeline-8"
+    assert json.loads(meta["dedupe_json"]) == report.dedupe and meta["schema_version"] == "pipeline-9"
     # what the copies' list shows is each copy's own day, as before
     listed = json.loads(conn.execute("SELECT value FROM meta WHERE key = ?", ("copies:" + d["a_notice"],)).fetchone()[0])
     assert [c["date"] for c in listed] == ["2026-03-05", "2026-03-02"]
@@ -174,7 +174,9 @@ def test_search_ranks_by_the_latest_copy_and_the_response_shows_the_kept_ones_ow
     # the answer shows 教务处's notice with its own day, and each copy with its
     shown = next(r for r in build_response(conn, on, today=today)["results"] if r["id"] == d["a_notice"])
     assert "2026-03-01" in shown["identity"] and "2026-03-05" not in shown["identity"]
-    assert [(c["id"], c["date"]) for c in shown["copies"]] == [(d["t_notice"], "2026-03-05"),
+    assert shown["copies_count"] == 2  # search counts (11-30); fetch lists each copy with its day
+    whole = read_response(conn, d["a_notice"], "", today=today)
+    assert [(c["id"], c["date"]) for c in whole["copies"]] == [(d["t_notice"], "2026-03-05"),
                                                                 (d["n_notice"], "2026-03-02")]
 
 

@@ -107,7 +107,7 @@ def test_the_plan_reads_only_even_an_archive_from_before_stage_1(ledger, capsys)
     db, wal = root / "frontier.db", root / "frontier.db-wal"
     before = hashlib.sha256(db.read_bytes()).hexdigest()
     assert not wal.exists() or wal.stat().st_size == 0
-    assert update.main(["--dir", str(root), "plan"]) == 0
+    assert update.main(["--dir", str(root), "plan", "--today", QUIET.isoformat()]) == 0
     assert hashlib.sha256(db.read_bytes()).hexdigest() == before
     assert not wal.exists() or wal.stat().st_size == 0  # SQLite's read-only open may leave an empty -wal: no frame
     out = capsys.readouterr().out
@@ -255,6 +255,6 @@ def test_the_plan_counts_what_put_back_will_do(ledger, capsys):
         (ids["list"],))
     f.x("UPDATE url SET state='pending' WHERE id=?", (ids["g1"],))
     f.close()
-    assert update.main(["--dir", str(root), "plan"]) == 0
+    assert update.main(["--dir", str(root), "plan", "--today", QUIET.isoformat()]) == 0
     out = capsys.readouterr().out
     assert "按按钮翻页的列表 1 个" in out and "第 1 页还在等着抓 1" in out

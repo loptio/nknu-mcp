@@ -23,7 +23,7 @@ from nknu.content.embed import chunk_passages
 from nknu.content.schema import SCHEMA_VERSION
 from nknu.content.units import Unit, load_units
 from nknu.core import models
-from nknu.retrieval.respond import build_response
+from nknu.retrieval.respond import build_response, read_response
 from nknu.retrieval.search import search_docs
 from nknu.settings import REPO_ROOT
 
@@ -257,8 +257,8 @@ def test_meta_pipeline(built):
     # sites table, docs.site and docs.unit_line, so it is pipeline-4; and (owner 11-08 10:16, N11) chunk_fts.unit_tokens,
     # so it is pipeline-5; and (owner 11-09, blueprint item 15) sites.deleted_notices, so it is pipeline-6; and (owner
     # 11-09, blueprint item 22) sites.under_read, so it is pipeline-7; and (plan 2026-11-14 T6 and T3) docs.expires,
-    # docs.valid_ay and docs.date_line, so it is pipeline-8
-    assert meta["schema_version"] == SCHEMA_VERSION == "pipeline-8"
+    # docs.valid_ay and docs.date_line, so it is pipeline-8; and (11-30) docs.newer_doc_id, so it is pipeline-9
+    assert meta["schema_version"] == SCHEMA_VERSION == "pipeline-9"
     assert meta["id_scheme"] == "serial"  # this corpus's ids are its own (no keys): not the stable ids of assemble
     assert meta["text_pipeline"] == ""  # the 10-29 corpus: no record says where its text came from
     tables = tables_of(conn)
@@ -396,9 +396,11 @@ def test_copies_kept_once(built):
     ids = [r["id"] for r in rs["results"]]
     assert "da13" in ids and "da12" not in ids
     r = rs["results"][ids.index("da13")]
-    assert r["copies"] == [{"id": "da12", "url": URLS["a12"], "date": "2026-03-30", "date_type": "所屬公告發布",
-                            "parent": {"id": "dp40", "title": NOTICES[1][3]}}]
-    assert any(n.startswith("【系統】copies") for n in rs["notes"])
+    assert r["copies_count"] == 1  # search counts the copies (11-30); fetch lists them with their note
+    whole = read_response(conn, "da13", "", today=TODAY)
+    assert whole["copies"] == [{"id": "da12", "url": URLS["a12"], "date": "2026-03-30", "date_type": "所屬公告發布",
+                                "parent": {"id": "dp40", "title": NOTICES[1][3]}}]
+    assert any(n.startswith("【系統】copies") for n in whole["notes"])
 
 
 def test_parent_title_and_text_source(tmp_path):

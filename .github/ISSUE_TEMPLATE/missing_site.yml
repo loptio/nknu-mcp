@@ -1,0 +1,26 @@
+name: 回報遺漏網站或查無資料
+description: 回報高師大尚未收錄的公開網站、附件，或應查得到卻檢索不到的問題
+title: "[Data] "
+labels: ["data-coverage"]
+body:
+  - type: input
+    id: query
+    attributes:
+      label: 查詢問題或關鍵字
+      placeholder: 例如：暑修學分費退費標準、某系所 115 學年必選修科目表
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: 高師大官方公開網址（如有）
+      placeholder: https://...nknu.edu.tw/...
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: 補充說明
+      description: 請說明預期應命中的公告／規章，切勿貼入任何個人資料（學號、電話、信箱等）。
+    validations:
+      required: false
